@@ -20,7 +20,12 @@ Python 3.11+, setuptools, HTTPX, Beautiful Soup, and Loguru.
 
 ## Jira
 
-Not used. Track tasks in `docs/tracker.md`.
+Not used.
+
+## GitHub Issues
+
+- Use GitHub Issues as the project task list.
+- Backlog query: `is:issue is:open assignee:@me`.
 
 ## Branching
 
