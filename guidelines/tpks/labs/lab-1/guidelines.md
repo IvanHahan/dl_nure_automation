@@ -17,23 +17,21 @@ Identify from the student report (wording varies):
 - Per task: scheme/FSM diagram **and** implementation code must both be present.
 - Missing diagram for that task → **INCORRECT**.
 - Missing code for that task → **INCORRECT**.
-- If both present: code must match the diagram (gate types/connectivity or FSM next-state / FF wiring).
+- If both are present, compare gate types, connectivity, FSM next-state logic, or flip-flop wiring against the diagram. Classify any mismatch using the [shared ТПКС grading deductions](../../README.md#grading-deductions).
 - Ignore waveforms, kernel dumps, and EDA Playground links as proof.
 
 ## Grading
 
-min grade 60, max 100
+Base scores before deductions:
 
 - if only 1 is done correctly - 60 grade
 - 2 - 70
 - 3 - 100
 
-Count only tasks marked **CORRECT**. If zero tasks are correct, submit **0** on DL (work reviewed) unless the instructor specifies another value.
+Count tasks that meet core requirements, including tasks with deductions. Apply the shared deductions to the base score. If no task meets core requirements, submit **0** on DL unless the instructor specifies another value.
 
 After the task score, clamp with lateness via `python -m nure_dl grade-cap` (≤2 weeks → max 100; 2–6 weeks → max 90; later → max 80). Submit `final_score`.
 
 ## Moodle comment
 
-If anything is INCORRECT or missing → **must** leave a Moodle submission comment, even when no numeric grade is set yet.
-
-Do not leave a comment only when everything is correct and there are no complaints.
+Leave a Moodle submission comment for each deducted or incorrect task, following the shared guidance.

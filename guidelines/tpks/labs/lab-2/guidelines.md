@@ -23,7 +23,7 @@ Per task:
 3. Find the **code snippet** that implements that circuit.
 4. If the diagram is missing → **INCORRECT** (`missing diagram`).
 5. If the code is missing → **INCORRECT** (`missing code`).
-6. If both present: implementation must match the diagram → **CORRECT**, else **INCORRECT** (`code≠diagram: …`).
+6. If both are present, compare the implementation with the diagram and classify any mismatch using the [shared ТПКС grading deductions](../../README.md#grading-deductions).
 
 Ignore waveforms, kernel dumps, and EDA Playground links as proof.
 
@@ -31,18 +31,16 @@ Ignore waveforms, kernel dumps, and EDA Playground links as proof.
 
 Same scale as Lab 1:
 
-min grade 60, max 100
+Base scores before deductions:
 
 - if only 1 is done correctly - 60 grade
 - 2 - 70
 - 3 - 100
 
-Count only tasks marked **CORRECT**. If zero tasks are correct, submit **0** on DL (work reviewed) unless the instructor specifies another value.
+Count tasks that meet core requirements, including tasks with deductions. Apply the shared deductions to the base score. If no task meets core requirements, submit **0** on DL unless the instructor specifies another value.
 
 After the task score, clamp with lateness via `python -m nure_dl grade-cap` (≤2 weeks → max 100; 2–6 weeks → max 90; later → max 80). Submit `final_score`.
 
 ## Moodle comment
 
-If anything is INCORRECT or missing → **must** leave a Moodle submission comment (with the grade).
-
-Do not leave a comment only when everything is correct and there are no complaints.
+Leave a Moodle submission comment for each deducted or incorrect task, following the shared guidance.
