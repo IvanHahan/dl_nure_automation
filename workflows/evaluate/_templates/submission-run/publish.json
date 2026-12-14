@@ -13,6 +13,7 @@
     "status": "pending",
     "value": null,
     "posted": null,
+    "baseline": null,
     "error": null
   },
   "moodle_comment": {
