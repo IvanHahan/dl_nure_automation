@@ -109,6 +109,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="List graded locals without deleting",
     )
+    clean.add_argument(
+        "--exclude-id",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="Keep this submission id even when Moodle shows graded (repeatable)",
+    )
+    clean.add_argument(
+        "--protect-evaluate-runs",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "Keep ids with local/evaluate/runs/*/publish.json still awaiting "
+            "review/publishing or with moodle_comment pending/fail "
+            "(default: on; use --no-protect-evaluate-runs to disable)"
+        ),
+    )
     clean.add_argument("--json", action="store_true", help="Machine-readable JSON")
 
     refresh = sub.add_parser(
@@ -389,6 +406,8 @@ def _cmd_clean_graded(args: argparse.Namespace) -> int:
         output_dir=root,
         group_filter=args.group,
         lab_filter=args.lab,
+        exclude_ids=frozenset(args.exclude_id or ()),
+        protect_evaluate_runs=bool(args.protect_evaluate_runs),
         dry_run=args.dry_run,
     )
     if args.json:
@@ -537,6 +556,14 @@ def _cmd_grade_status(args: argparse.Namespace) -> int:
         print(f"needs_grading: {str(status.needs_grading).lower()}")
         print(f"resubmitted:   {str(status.resubmitted).lower()}")
         print(f"grade:         {status.grade if status.grade is not None else ''}")
+        print(
+            "live_moodle_file_ids: "
+            + (
+                ",".join(status.live_moodle_file_ids)
+                if status.live_moodle_file_ids
+                else ""
+            )
+        )
     # Exit 0 always for interactive use; scripts should read needs_grading
     return 0
 
