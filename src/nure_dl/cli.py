@@ -568,7 +568,7 @@ def _cmd_grade(args: argparse.Namespace) -> int:
         print(f"moodle_comment_posted: {result.posted}")
         if result.id is not None:
             print(f"moodle_comment_id: {result.id}")
-        if result.known_ids or result.status == "uncertain":
+        if result.known_ids is not None:
             print(f"moodle_comment_known_ids: {','.join(result.known_ids)}")
         if result.author_userid:
             print(f"moodle_comment_author_userid: {result.author_userid}")
@@ -576,6 +576,9 @@ def _cmd_grade(args: argparse.Namespace) -> int:
             print(f"moodle_comment_error: {result.error}")
         if result.status == "uncertain":
             return 2
+        if result.status == "fail":
+            # Pre-POST snapshot (or other non-ambiguous) failure — retry post.
+            return 1
         if args.check_comment and result.status == "missing":
             return 1
     if (

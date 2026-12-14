@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 from dataclasses import dataclass
@@ -18,11 +19,15 @@ from nure_dl.settings import Settings
 
 _COMMENT_INIT_RE = re.compile(r"M\.core_comment\.init\(Y,\s*(\{[^}]+\})")
 _SESSKEY_RE = re.compile(r'"sesskey":"([^"]+)"')
+# Moodle core emits camelCase userId in M.cfg (page_requirements_manager).
 _MCFG_USERID_RE = re.compile(
+    r"M\.cfg\s*=\s*\{.*?[\"']userId[\"']\s*:\s*[\"']?(\d+)",
+    re.DOTALL,
+)
+_MCFG_USERID_LEGACY_RE = re.compile(
     r"M\.cfg\s*=\s*\{.*?[\"']userid[\"']\s*:\s*[\"']?(\d+)",
     re.DOTALL,
 )
-_TAG_RE = re.compile(r"<[^>]+>")
 
 
 @dataclass(frozen=True)
@@ -43,11 +48,13 @@ class CommentTarget:
 class CommentSubmitResult:
     """Outcome of posting or reconciling a Moodle submission comment."""
 
-    status: str  # ok | uncertain | missing
+    status: str  # ok | uncertain | missing | fail
     id: str | None
     posted: str
     error: str | None = None
-    known_ids: tuple[str, ...] = ()
+    # None = no usable pre-POST snapshot (do not reconcile; retry post).
+    # () = snapshot succeeded and the thread was empty.
+    known_ids: tuple[str, ...] | None = None
     author_userid: str | None = None
 
 
@@ -77,13 +84,19 @@ def post_submission_comment(
         target = load_comment_target(client, assign_id, user_id)
         try:
             before = _fetch_comment_list(client, target)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 — no POST yet; safe to retry
+            logger.warning(
+                "Pre-POST comment snapshot failed for {} / {}: {}",
+                rec.lab_title,
+                rec.student_name,
+                exc,
+            )
             return CommentSubmitResult(
-                status="uncertain",
+                status="fail",
                 id=None,
                 posted=text,
-                error=f"could not snapshot comments before POST: {exc}",
-                known_ids=(),
+                error=f"pre-POST snapshot failed (no comment sent): {exc}",
+                known_ids=None,
                 author_userid=target.viewer_userid,
             )
         known_ids = tuple(
@@ -203,13 +216,14 @@ def find_submission_comment(
         raise SystemExit("Comment text is empty.")
     if known_ids is None:
         raise SystemExit(
-            "find_submission_comment requires known_ids from the pre-POST snapshot"
+            "find_submission_comment requires known_ids from the pre-POST snapshot "
+            "(pre-POST snapshot failures must retry the post, not reconcile)"
         )
     if not author_userid or not str(author_userid).strip():
         raise SystemExit(
             "find_submission_comment requires author_userid of the posting session"
         )
-    needle = _normalize_comment_text(text)
+    needle = _normalize_plain_comment(text)
     known = {str(item) for item in known_ids}
     author = str(author_userid).strip()
 
@@ -249,7 +263,7 @@ def find_submission_comment(
         item_author = str(item.get("userid") or "").strip()
         if item_author != author:
             continue
-        if _normalize_comment_text(str(raw)) != needle:
+        if _normalize_rendered_comment(str(raw)) != needle:
             continue
         return CommentSubmitResult(
             status="ok",
@@ -398,20 +412,70 @@ def _viewer_userid_from_html(html: str) -> str | None:
     match = _MCFG_USERID_RE.search(html)
     if match:
         return match.group(1)
+    legacy = _MCFG_USERID_LEGACY_RE.search(html)
+    if legacy:
+        return legacy.group(1)
     return None
 
 
-def _normalize_comment_text(value: str) -> str:
-    plain = _TAG_RE.sub(" ", value)
-    plain = plain.replace("&nbsp;", " ").replace("&#160;", " ")
-    for entity, char in (
-        ("&amp;", "&"),
-        ("&lt;", "<"),
-        ("&gt;", ">"),
-        ("&quot;", '"'),
-        ("&#39;", "'"),
-    ):
-        plain = plain.replace(entity, char)
+def _normalize_plain_comment(value: str) -> str:
+    """Normalize grader-submitted plain text (angle brackets are literal)."""
+    plain = html_lib.unescape(value)
+    return re.sub(r"\s+", " ", plain).casefold().strip()
+
+
+_BLOCK_BREAK_TAGS = frozenset(
+    {
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "br",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "hr",
+        "li",
+        "p",
+        "pre",
+        "section",
+        "tr",
+    }
+)
+
+
+def _normalize_rendered_comment(value: str) -> str:
+    """Normalize Moodle ``format_text`` HTML from the comment list API.
+
+    Inline markup (links, strong, …) must not inject spaces before punctuation.
+    Block boundaries and ``<br>`` still become whitespace separators.
+    """
+    soup = BeautifulSoup(value, "lxml")
+    chunks: list[str] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, str):
+            chunks.append(str(node))
+            return
+        name = getattr(node, "name", None)
+        if name == "br":
+            chunks.append("\n")
+            return
+        children = getattr(node, "children", None)
+        if children is None:
+            return
+        for child in children:
+            walk(child)
+        if name in _BLOCK_BREAK_TAGS:
+            chunks.append("\n")
+
+    root = soup.body if soup.body is not None else soup
+    walk(root)
+    plain = html_lib.unescape("".join(chunks))
     return re.sub(r"\s+", " ", plain).casefold().strip()
 
 

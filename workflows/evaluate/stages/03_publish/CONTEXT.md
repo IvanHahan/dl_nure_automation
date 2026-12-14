@@ -51,7 +51,7 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
    - Exit 0 + `moodle_grade_status: ok` → record `ok` (value from `moodle_grade`), write `publish.json`, then comment. Keep `review_status=publishing` until comment is `ok`/`skipped` (or clear now only if comment will be `skipped`).
    - Exit nonzero + `moodle_grade_status: uncertain` → record `uncertain` with `posted` / error, keep `publishing`, **stop** (no comment, no purge). Resume at step 4.
    - Other failure → `fail`, keep `publishing`, stop.
-9. **Reconcile uncertain comment** (if `moodle_comment.status` is `uncertain`). Write `comment.txt` if missing. Use `known_ids` and `author_userid` stored on the uncertain receipt (from the failed POST):
+9. **Reconcile uncertain comment** (if `moodle_comment.status` is `uncertain` **and** `known_ids` is present — including `[]`). Write `comment.txt` if missing. Use `known_ids` and `author_userid` from the uncertain receipt (POST may have saved). If `known_ids` is `null` (pre-POST snapshot never succeeded), skip reconcile and go to step 10 for a fresh snapshot + POST.
 
    ```bash
    .venv/bin/python -m nure_dl grade <id> \
@@ -61,7 +61,7 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
      --comment-author-userid <author_userid>
    ```
 
-   Lookup matches only a **new** comment id (not in `known_ids`) from that author with the same normalized text — not an older identical comment from a prior attempt.
+   Lookup matches only a **new** comment id (not in `known_ids`) from that author whose rendered Moodle HTML normalizes to the submitted plain text — not an older identical comment from a prior attempt.
    - Exit 0 + `moodle_comment_status: ok` → record `ok` with `id`, set `review_status` to `null`, write `publish.json`, continue cleanup. Do **not** post again.
    - Exit 1 + `missing` → comment never landed; continue at step 10 to post.
    - Exit 2 + `uncertain` → keep `uncertain` + `publishing`, stop (retry lookup later).
@@ -73,7 +73,8 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
 
     (no `-s`). Outcomes:
     - Exit 0 + `moodle_comment_status: ok` → `{ "status": "ok", "id": <moodle_comment_id>, "error": null }`, set `review_status` to `null`.
-    - Exit 2 + `uncertain` → record `uncertain` with `posted`, `known_ids`, `author_userid`, and `error`; leave `moodle_grade` as `ok`; keep local; keep `publishing`; write `publish.json`; **stop**. Resume at step 9 (check before re-post).
+    - Exit 2 + `uncertain` → record `uncertain` with `posted`, `known_ids` (list, possibly empty), `author_userid`, and `error`; leave `moodle_grade` as `ok`; keep local; keep `publishing`; write `publish.json`; **stop**. Resume at step 9 (check before re-post).
+    - Exit 1 + `fail` with pre-POST snapshot error → **no comment was sent**. Record `fail` with `known_ids: null`; keep `publishing`; retry this step later (fresh snapshot). Do **not** treat as uncertain / do not `--check-comment` with empty ids.
     - Other failure → `fail` with `error`, keep grade `ok` and local, stop.
 11. Write `publish.json` after each outcome change. Always keep `local/evaluate/runs/<id>/`.
 12. **Cleanup after full success.** When `moodle_grade` is `ok` and `moodle_comment` is `ok` or `skipped`, purge downloads + dump if still present:
