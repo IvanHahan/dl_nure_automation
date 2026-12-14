@@ -62,9 +62,10 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
 8. **Grade (split from comment).** If already `ok`, skip. Otherwise:
 
    **Before** calling Moodle:
-   1. Run `python -m nure_dl grade-status <id>` again and treat this read as authoritative for **both** eligibility and baseline:
-      - If `needs_grading: false` and `regrade` is not true → set `blocked`, clear `review_status`, atomically write, stop (do **not** POST; an instructor may have graded between an earlier check and now).
-      - If this is a **retry** of an existing receipt that already has `baseline` set: the live grade must still equal that original `baseline` (or, for the same-score queued case, equal `baseline`/`posted` with `needs_grading: true`). If the live grade has drifted to a third value → stop with `uncertain`/`fail` as in step 4.5; do **not** overwrite.
+   1. Run `python -m nure_dl grade-status <id>` again and treat this read as authoritative. Order matters — **reconcile a late-arriving score before any block/retry decision**:
+      - If live Moodle grade equals the receipt’s saved `posted`/`final_score` and `needs_grading` is false → the earlier uncertain/attempting write (or a raced original POST) **landed**. Set `ok` (clear `baseline`), atomically write, continue at comment. Do **not** set `blocked` and do **not** POST `-s` again.
+      - Else if `needs_grading: false` and `regrade` is not true → set `blocked`, clear `review_status`, atomically write, stop (do **not** POST; an instructor may have graded between an earlier check and now).
+      - Else if this is a **retry** of an existing receipt that already has `baseline` set: the live grade must still equal that original `baseline` (or, for the same-score queued case, equal `baseline`/`posted` with `needs_grading: true`). If the live grade has drifted to a third value → stop with `uncertain`/`fail` as in step 4.5; do **not** overwrite.
       - Otherwise capture live grade as **`baseline`** (current score string, or `null` if ungraded / empty). On first attempt this is the first baseline; on authorized retry keep the original baseline already on the receipt (do not replace it with a drifted value).
    2. Atomically persist the intended write:
 
