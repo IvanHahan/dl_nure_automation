@@ -39,6 +39,10 @@ from nure_dl.schedule import (
 )
 from nure_dl.service import download_ungraded
 from nure_dl.settings import load_settings
+from nure_dl.submission_identity import (
+    submission_identity_as_dict,
+    verify_submission_identity,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -280,6 +284,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     status.add_argument("--json", action="store_true", help="Machine-readable JSON")
 
+    identity = sub.add_parser(
+        "submission-identity",
+        help="Compare prepare-time content hash to the live Moodle submission file(s)",
+    )
+    identity.add_argument("submission_id", help="Id from submissions.json")
+    identity.add_argument(
+        "--sha256",
+        required=True,
+        help="SHA-256 of the file content captured at prepare/judge time",
+    )
+    identity.add_argument(
+        "--output",
+        default=None,
+        help="Downloads root containing submissions.json",
+    )
+    identity.add_argument("--json", action="store_true", help="Machine-readable JSON")
+
     cap = sub.add_parser(
         "grade-cap",
         help="Max grade from lateness (held-on vs submission date): 100 / 90 / 80",
@@ -353,7 +374,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "dump":
         dump_report(args.path, args.out)
     elif args.command == "grade":
-        _cmd_grade(args)
+        raise SystemExit(_cmd_grade(args))
     elif args.command == "schedule-parse":
         raise SystemExit(_cmd_schedule_parse(args))
     elif args.command == "lab-plan":
@@ -362,6 +383,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(_cmd_held_date(args))
     elif args.command == "grade-status":
         raise SystemExit(_cmd_grade_status(args))
+    elif args.command == "submission-identity":
+        raise SystemExit(_cmd_submission_identity(args))
     elif args.command == "grade-cap":
         raise SystemExit(_cmd_grade_cap(args))
     elif args.command == "submissions":
@@ -450,7 +473,7 @@ def _cmd_refresh(args: argparse.Namespace) -> None:
     )
 
 
-def _cmd_grade(args: argparse.Namespace) -> None:
+def _cmd_grade(args: argparse.Namespace) -> int:
     settings = load_settings()
     root = Path(args.output) if args.output else settings.output_dir
     prep = prepare_grade(root, args.submission_id)
@@ -467,15 +490,24 @@ def _cmd_grade(args: argparse.Namespace) -> None:
         logger.info("Saved grade → {}", path)
     scored = False
     if args.score is not None:
-        stored = submit_assignment_grade(
+        result = submit_assignment_grade(
             settings,
             prep.submission,
             args.score,
             output_dir=root,
             notify_student=args.notify,
         )
-        print(f"moodle_grade: {stored}")
-        scored = True
+        print(f"moodle_grade_status: {result.status}")
+        print(f"moodle_grade_posted: {result.posted}")
+        if result.value is not None:
+            print(f"moodle_grade: {result.value}")
+        if result.error:
+            print(f"moodle_grade_error: {result.error}")
+        if result.status == "ok":
+            scored = True
+        else:
+            # Structured uncertain output already printed; nonzero for callers.
+            return 2
     comment = _grade_comment_text(args)
     if comment is not None:
         posted = post_submission_comment(
@@ -491,6 +523,7 @@ def _cmd_grade(args: argparse.Namespace) -> None:
         and purge_local_submission(root, args.submission_id)
     ):
         print(f"local_purged: {args.submission_id}")
+    return 0
 
 
 def _grade_comment_text(args: argparse.Namespace) -> str | None:
@@ -566,6 +599,52 @@ def _cmd_grade_status(args: argparse.Namespace) -> int:
         )
     # Exit 0 always for interactive use; scripts should read needs_grading
     return 0
+
+
+def _cmd_submission_identity(args: argparse.Namespace) -> int:
+    settings = load_settings()
+    root = Path(args.output) if args.output else settings.output_dir
+    rec = get_submission(root, args.submission_id)
+    if rec is None:
+        logger.error("Unknown submission id: {}", args.submission_id)
+        return 1
+    result = verify_submission_identity(
+        settings,
+        rec,
+        expected_sha256=args.sha256,
+        output_dir=root,
+    )
+    if args.json:
+        print(
+            json.dumps(
+                submission_identity_as_dict(result), ensure_ascii=False, indent=2
+            )
+        )
+    else:
+        print(f"submission_id: {args.submission_id}")
+        print(f"verdict:       {result.verdict}")
+        print(f"matched:       {str(result.matched).lower()}")
+        print(f"expected_sha256: {result.expected_sha256}")
+        print(
+            "live_sha256s:  "
+            + (",".join(result.live_sha256s) if result.live_sha256s else "")
+        )
+        print(
+            "live_moodle_file_ids: "
+            + (
+                ",".join(result.live_moodle_file_ids)
+                if result.live_moodle_file_ids
+                else ""
+            )
+        )
+        print(f"source:        {result.source}")
+        if result.error:
+            print(f"error:         {result.error}")
+    if result.verdict == "matched":
+        return 0
+    if result.verdict == "mismatch":
+        return 1
+    return 2
 
 
 def _cmd_grade_cap(args: argparse.Namespace) -> int:

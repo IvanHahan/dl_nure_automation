@@ -25,7 +25,8 @@ Do NOT load: Moodle session details, other students' runs, publish outcomes (exc
 7. Write / update `local/evaluate/runs/<id>/publish.json` from `_templates/submission-run/publish.json`:
    - Set cap fields, `proposed_comment`, `submission_id`.
    - Set `regrade` to **true** if this `/evaluate` carried `regrade` / `--regrade`; otherwise false (persist across `--review` and later `resume`).
-   - Leave `moodle_grade` / `moodle_comment` as `pending` on a fresh judge. Do **not** reset outcomes already `ok` / `fail` unless this is a deliberate full regrade that clears them on purpose.
+   - If `prepare.json` has `receipts_reset: true`, or there is no existing `publish.json`, write a **fresh** publish record with `moodle_grade` / `moodle_comment` both `pending` (replacement must not inherit an old `ok` score).
+   - Otherwise leave `moodle_grade` / `moodle_comment` as `pending` on a first judge, and do **not** reset outcomes already `ok` / `fail` / `uncertain` unless this is a deliberate full regrade that clears them on purpose.
    - If the invocation includes `--review`, set `review_status` to `awaiting_review`. Otherwise set `review_status` to `null` (auto path will publish next).
 8. Automatic batches must treat `review_status=awaiting_review` as sticky until `/evaluate resume` (see `01_prepare` skip rule).
 

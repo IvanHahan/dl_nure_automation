@@ -29,15 +29,18 @@ Do NOT load: judgment guidelines bodies, prior `result.json` files (except `revi
    - **With `regrade`:** `refresh` only — **do not** run `clean-graded`. Already-graded locals must stay indexed.
    - Skip refresh for a single already-indexed id that is not part of a lab/group refresh scope.
 3. Build the candidate id list from `python -m nure_dl submissions --json`. Keep on-schedule groups and labs that have `guidelines/<subject>/labs/lab-N/guidelines.md`. Dedupe docx/pdf (prefer `.docx`). With `regrade`, also keep indexed ids for the scope even when Moodle already shows graded.
-4. **Skip drafts awaiting review or mid-publish** unless this is `/evaluate resume`. If `publish.json` `review_status` is `awaiting_review` or `publishing`, record `skipped awaiting review` / `skipped publishing` on the queue and do **not** re-prepare or re-judge (preserves instructor edits; continue only via `/evaluate resume <id>`).
+4. **Skip drafts awaiting review or mid-publish** unless this is `/evaluate resume`. If `publish.json` `review_status` is `awaiting_review` or `publishing`, record `skipped awaiting review` / `skipped publishing` and do **not** re-prepare or re-judge (continue via `/evaluate resume <id>`). If `review_status` is **`superseded`**, do **not** skip — treat as a fresh candidate after refresh.
 5. Create `local/evaluate/batches/<batch_id>/queue.md` listing every selected id and skip reasons for the rest.
 6. For each selected id, from repo root:
    1. `python -m nure_dl grade-status <id>` — skip when `needs_grading: false` unless `regrade`.
    2. `python -m nure_dl held-date <id>` — skip when off-schedule / missing (`skipped not on schedule`).
    3. `python -m nure_dl grade <id>` — dump under `downloads/_grade_dumps/`.
    4. Resolve `guidelines/<subject>/labs/lab-N/guidelines.md` from lab title; skip if missing.
-7. Write `local/evaluate/runs/<id>/prepare.json` including `moodle_file_id`, `moodle_user_id`, and `assign_id` from the submissions index (needed so publish can detect a newer Moodle upload during review). When seeding a new `publish.json` later in judge, set `"regrade": true` if this batch carries `regrade`; otherwise `false`.
-8. Continue other ids when one fails; record errors on the queue.
+7. Compute **`content_sha256`** of the local submission file. If `local/evaluate/runs/<id>/` already has receipts (`publish.json` / `result.json`) and either `review_status=superseded` or the previous `prepare.json` `content_sha256` differs from the new hash:
+   - Archive old artifacts into `local/evaluate/runs/<id>/archive/<UTC-timestamp>/` (`prepare.json`, `result.json`, `publish.json`, `*.check.md`, `comment.txt` if present).
+   - Set `receipts_reset: true` on the new prepare record so judge writes fresh Moodle outcome fields (do not keep an old `moodle_grade=ok` that would skip scoring the replacement).
+8. Write `local/evaluate/runs/<id>/prepare.json` including `moodle_file_id`, `moodle_user_id`, `assign_id`, `content_sha256`, and `receipts_reset` (true only when step 7 archived). Publish verifies the hash against the live Moodle file.
+9. Continue other ids when one fails; record errors on the queue.
 
 ## Outputs
 

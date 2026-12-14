@@ -3,6 +3,8 @@
   "moodle_file_id": null,
   "moodle_user_id": null,
   "assign_id": null,
+  "content_sha256": null,
+  "receipts_reset": false,
   "student_name": "",
   "group": "",
   "lab_title": "",

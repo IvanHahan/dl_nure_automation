@@ -147,6 +147,8 @@ def protected_evaluate_run_ids(runs_dir: Path) -> frozenset[str]:
         review_status = data.get("review_status")
         comment = data.get("moodle_comment")
         comment_status = comment.get("status") if isinstance(comment, dict) else None
+        if review_status == "superseded":
+            continue
         if review_status in {"awaiting_review", "publishing"} or comment_status in {
             "pending",
             "fail",

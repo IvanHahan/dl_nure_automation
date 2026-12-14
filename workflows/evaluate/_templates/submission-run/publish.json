@@ -12,6 +12,7 @@
   "moodle_grade": {
     "status": "pending",
     "value": null,
+    "posted": null,
     "error": null
   },
   "moodle_comment": {
