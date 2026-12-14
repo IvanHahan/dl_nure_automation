@@ -21,7 +21,7 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
    - `final_score` must be ≤ `max_grade` (re-run `grade-cap` if unsure).
    - If any task is INCORRECT or deductions require feedback, `proposed_comment` must be non-empty in both files.
    - On failure, stop with `fail: invalid edited verdict`, leave `review_status=awaiting_review`.
-3. After validation passes, set `review_status` to **`publishing`** and write `publish.json`. Clear to `null` only after durable `moodle_grade.status=ok` or `blocked`. Confirmed content **mismatch** → `superseded`. Inconclusive identity → keep `publishing` (resumable).
+3. After validation passes, set `review_status` to **`publishing`** and write `publish.json` (even on comment-only resume when grade is already `ok`). Clear `review_status` to `null` when the run is complete: durable `moodle_grade` is `ok` or `blocked`, **and** `moodle_comment` is `ok` or `skipped`. Confirmed content **mismatch** → `superseded`. Inconclusive identity → keep `publishing` (resumable).
 4. **Reconcile uncertain score** (if `moodle_grade.status` is `uncertain`). Order matters:
    1. Live content identity (step 5). On `mismatch` → `superseded` / stop. On `inconclusive` → keep `uncertain` + `publishing`, stop (retry later).
    2. `python -m nure_dl grade-status <id>`.
@@ -48,27 +48,32 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
    .venv/bin/python -m nure_dl grade <id> --save <result.json> -s FINAL_SCORE --keep-local
    ```
 
-   - Exit 0 + `moodle_grade_status: ok` → record `ok` (value from `moodle_grade`), clear `review_status`, write `publish.json`, then comment.
+   - Exit 0 + `moodle_grade_status: ok` → record `ok` (value from `moodle_grade`), write `publish.json`, then comment. Keep `review_status=publishing` until comment is `ok`/`skipped` (or clear now only if comment will be `skipped`).
    - Exit nonzero + `moodle_grade_status: uncertain` → record `uncertain` with `posted` / error, keep `publishing`, **stop** (no comment, no purge). Resume at step 4.
    - Other failure → `fail`, keep `publishing`, stop.
-9. **Reconcile uncertain comment** (if `moodle_comment.status` is `uncertain`). Write `comment.txt` if missing, then:
+9. **Reconcile uncertain comment** (if `moodle_comment.status` is `uncertain`). Write `comment.txt` if missing. Use `known_ids` and `author_userid` stored on the uncertain receipt (from the failed POST):
 
    ```bash
-   .venv/bin/python -m nure_dl grade <id> --comment-file local/evaluate/runs/<id>/comment.txt --check-comment
+   .venv/bin/python -m nure_dl grade <id> \
+     --comment-file local/evaluate/runs/<id>/comment.txt \
+     --check-comment \
+     --known-comment-ids <comma-separated known_ids> \
+     --comment-author-userid <author_userid>
    ```
 
-   - Exit 0 + `moodle_comment_status: ok` → record `ok` with `id`, continue cleanup. Do **not** post again.
+   Lookup matches only a **new** comment id (not in `known_ids`) from that author with the same normalized text — not an older identical comment from a prior attempt.
+   - Exit 0 + `moodle_comment_status: ok` → record `ok` with `id`, set `review_status` to `null`, write `publish.json`, continue cleanup. Do **not** post again.
    - Exit 1 + `missing` → comment never landed; continue at step 10 to post.
    - Exit 2 + `uncertain` → keep `uncertain` + `publishing`, stop (retry lookup later).
-10. **Comment.** If `proposed_comment` is null/empty, set `moodle_comment.status` to `skipped`. If already `ok`, skip. Otherwise write `local/evaluate/runs/<id>/comment.txt` and:
+10. **Comment.** If `proposed_comment` is null/empty, set `moodle_comment.status` to `skipped`, set `review_status` to `null`, write `publish.json`. If already `ok`, skip (ensure `review_status` is `null`). Otherwise write `local/evaluate/runs/<id>/comment.txt` and:
 
     ```bash
     .venv/bin/python -m nure_dl grade <id> --comment-file local/evaluate/runs/<id>/comment.txt
     ```
 
     (no `-s`). Outcomes:
-    - Exit 0 + `moodle_comment_status: ok` → `{ "status": "ok", "id": <moodle_comment_id>, "error": null }`.
-    - Exit 2 + `uncertain` → record `uncertain` with `posted` / error, leave `moodle_grade` as `ok`, keep local, write `publish.json`, **stop**. Resume at step 9 (check before re-post).
+    - Exit 0 + `moodle_comment_status: ok` → `{ "status": "ok", "id": <moodle_comment_id>, "error": null }`, set `review_status` to `null`.
+    - Exit 2 + `uncertain` → record `uncertain` with `posted`, `known_ids`, `author_userid`, and `error`; leave `moodle_grade` as `ok`; keep local; keep `publishing`; write `publish.json`; **stop**. Resume at step 9 (check before re-post).
     - Other failure → `fail` with `error`, keep grade `ok` and local, stop.
 11. Write `publish.json` after each outcome change. Always keep `local/evaluate/runs/<id>/`.
 12. **Cleanup after full success.** When `moodle_grade` is `ok` and `moodle_comment` is `ok` or `skipped`, purge downloads + dump if still present:

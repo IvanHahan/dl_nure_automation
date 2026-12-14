@@ -18,6 +18,9 @@
   "moodle_comment": {
     "status": "pending",
     "id": null,
-    "error": null
+    "posted": null,
+    "error": null,
+    "known_ids": null,
+    "author_userid": null
   }
 }

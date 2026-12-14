@@ -66,14 +66,24 @@ class MoodleClient:
             )
         return response.text
 
-    def _request(self, method: str, path_or_url: str, **kwargs: Any) -> httpx.Response:
+    def _request(
+        self,
+        method: str,
+        path_or_url: str,
+        *,
+        max_retries: int | None = None,
+        **kwargs: Any,
+    ) -> httpx.Response:
+        retries = self._max_retries if max_retries is None else max(1, max_retries)
         last: httpx.Response | None = None
-        for attempt in range(self._max_retries):
+        for attempt in range(retries):
             response = self._client.request(method, path_or_url, **kwargs)
             last = response
             if response.status_code not in _RETRY_STATUS:
                 response.raise_for_status()
                 return response
+            if attempt + 1 >= retries:
+                break
             delay = min(2**attempt, 30)
             logger.warning(
                 "Moodle {} {} → {} (attempt {}/{}); sleeping {}s",
@@ -81,7 +91,7 @@ class MoodleClient:
                 path_or_url,
                 response.status_code,
                 attempt + 1,
-                self._max_retries,
+                retries,
                 delay,
             )
             time.sleep(delay)
@@ -145,6 +155,7 @@ class MoodleClient:
         *,
         referer: str | None = None,
         allow_login_redirect: bool = False,
+        max_retries: int | None = None,
     ) -> httpx.Response:
         headers: dict[str, str] = {
             "Content-Type": "application/x-www-form-urlencoded",
@@ -152,7 +163,13 @@ class MoodleClient:
         if referer:
             headers["Referer"] = referer
             headers["Origin"] = self.base_url
-        response = self._request("POST", path_or_url, data=data, headers=headers)
+        response = self._request(
+            "POST",
+            path_or_url,
+            data=data,
+            headers=headers,
+            max_retries=max_retries,
+        )
         if "/login/index.php" in str(response.url) and not allow_login_redirect:
             raise SystemExit(
                 "Redirected to login — MoodleSession expired. Refresh .env from DevTools."

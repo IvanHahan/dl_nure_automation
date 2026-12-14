@@ -221,8 +221,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "With --comment/--comment-file, only look up whether that text "
-            "already exists on Moodle (reconcile uncertain posts; do not post)"
+            "already exists on Moodle (reconcile uncertain posts; do not post). "
+            "Requires --known-comment-ids and --comment-author-userid. "
+            "Incompatible with --score/--save/--notify."
         ),
+    )
+    grade.add_argument(
+        "--known-comment-ids",
+        default=None,
+        help=(
+            "Comma-separated comment ids that existed before an uncertain POST "
+            "(required with --check-comment)"
+        ),
+    )
+    grade.add_argument(
+        "--comment-author-userid",
+        default=None,
+        help=("Moodle userid of the grader who posted (required with --check-comment)"),
     )
     grade.add_argument(
         "--keep-local",
@@ -482,6 +497,12 @@ def _cmd_refresh(args: argparse.Namespace) -> None:
 
 
 def _cmd_grade(args: argparse.Namespace) -> int:
+    if args.check_comment and (
+        args.score is not None or args.save is not None or args.notify
+    ):
+        raise SystemExit(
+            "--check-comment cannot be combined with --score, --save, or --notify"
+        )
     settings = load_settings()
     root = Path(args.output) if args.output else settings.output_dir
     prep = prepare_grade(root, args.submission_id)
@@ -521,11 +542,20 @@ def _cmd_grade(args: argparse.Namespace) -> int:
         raise SystemExit("--check-comment requires --comment or --comment-file")
     if comment is not None:
         if args.check_comment:
+            known_ids = _parse_known_comment_ids(args.known_comment_ids)
+            author = (args.comment_author_userid or "").strip()
+            if args.known_comment_ids is None or not author:
+                raise SystemExit(
+                    "--check-comment requires --known-comment-ids and "
+                    "--comment-author-userid from the uncertain POST receipt"
+                )
             result = find_submission_comment(
                 settings,
                 prep.submission,
                 comment,
                 output_dir=root,
+                known_ids=known_ids,
+                author_userid=author,
             )
         else:
             result = post_submission_comment(
@@ -538,6 +568,10 @@ def _cmd_grade(args: argparse.Namespace) -> int:
         print(f"moodle_comment_posted: {result.posted}")
         if result.id is not None:
             print(f"moodle_comment_id: {result.id}")
+        if result.known_ids or result.status == "uncertain":
+            print(f"moodle_comment_known_ids: {','.join(result.known_ids)}")
+        if result.author_userid:
+            print(f"moodle_comment_author_userid: {result.author_userid}")
         if result.error:
             print(f"moodle_comment_error: {result.error}")
         if result.status == "uncertain":
@@ -551,6 +585,15 @@ def _cmd_grade(args: argparse.Namespace) -> int:
     ):
         print(f"local_purged: {args.submission_id}")
     return 0
+
+
+def _parse_known_comment_ids(raw: str | None) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    text = raw.strip()
+    if not text:
+        return ()
+    return tuple(part.strip() for part in text.split(",") if part.strip())
 
 
 def _grade_comment_text(args: argparse.Namespace) -> str | None:
