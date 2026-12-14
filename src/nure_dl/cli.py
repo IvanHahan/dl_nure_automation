@@ -17,7 +17,7 @@ from nure_dl.clean import (
     purge_local_submission,
 )
 from nure_dl.client import MoodleClient
-from nure_dl.comments import post_submission_comment
+from nure_dl.comments import find_submission_comment, post_submission_comment
 from nure_dl.dump import dump_report
 from nure_dl.grade import prepare_grade, print_prep, save_grade_result
 from nure_dl.grade_cap import (
@@ -215,6 +215,14 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Read Moodle submission comment text from a file (UTF-8)",
+    )
+    grade.add_argument(
+        "--check-comment",
+        action="store_true",
+        help=(
+            "With --comment/--comment-file, only look up whether that text "
+            "already exists on Moodle (reconcile uncertain posts; do not post)"
+        ),
     )
     grade.add_argument(
         "--keep-local",
@@ -509,14 +517,33 @@ def _cmd_grade(args: argparse.Namespace) -> int:
             # Structured uncertain output already printed; nonzero for callers.
             return 2
     comment = _grade_comment_text(args)
+    if args.check_comment and comment is None:
+        raise SystemExit("--check-comment requires --comment or --comment-file")
     if comment is not None:
-        posted = post_submission_comment(
-            settings,
-            prep.submission,
-            comment,
-            output_dir=root,
-        )
-        print(f"moodle_comment_id: {posted['id']}")
+        if args.check_comment:
+            result = find_submission_comment(
+                settings,
+                prep.submission,
+                comment,
+                output_dir=root,
+            )
+        else:
+            result = post_submission_comment(
+                settings,
+                prep.submission,
+                comment,
+                output_dir=root,
+            )
+        print(f"moodle_comment_status: {result.status}")
+        print(f"moodle_comment_posted: {result.posted}")
+        if result.id is not None:
+            print(f"moodle_comment_id: {result.id}")
+        if result.error:
+            print(f"moodle_comment_error: {result.error}")
+        if result.status == "uncertain":
+            return 2
+        if args.check_comment and result.status == "missing":
+            return 1
     if (
         scored
         and not args.keep_local

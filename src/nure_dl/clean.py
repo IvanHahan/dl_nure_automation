@@ -117,7 +117,8 @@ def protected_evaluate_run_ids(runs_dir: Path) -> frozenset[str]:
     """Ids whose evaluate run still needs the local submission on disk.
 
     Protects awaiting-review drafts and any run whose Moodle comment is still
-    ``pending`` or ``fail`` (comment-only retry needs the index entry).
+    ``pending``, ``fail``, or ``uncertain`` (comment retry / reconcile needs
+    the index entry).
     """
     root = runs_dir.resolve()
     if not root.is_dir():
@@ -152,6 +153,7 @@ def protected_evaluate_run_ids(runs_dir: Path) -> frozenset[str]:
         if review_status in {"awaiting_review", "publishing"} or comment_status in {
             "pending",
             "fail",
+            "uncertain",
         }:
             protected.add(submission_id)
     return frozenset(protected)

@@ -147,14 +147,39 @@ def verify_submission_identity(
         )
 
     matched = expected in {item.lower() for item in live_hashes}
+    if matched:
+        return SubmissionIdentity(
+            matched=True,
+            verdict="matched",
+            expected_sha256=expected,
+            live_sha256s=tuple(live_hashes),
+            live_moodle_file_ids=tuple(file_ids),
+            source=source,
+            error=None,
+        )
+    # Partial download success can miss the reviewed file (e.g. DOCX failed,
+    # PDF hashed). Do not treat that as a confirmed replacement.
+    if download_errors:
+        return SubmissionIdentity(
+            matched=False,
+            verdict="inconclusive",
+            expected_sha256=expected,
+            live_sha256s=tuple(live_hashes),
+            live_moodle_file_ids=tuple(file_ids),
+            source=source,
+            error=(
+                "content hash not among downloaded files "
+                f"({download_errors} download(s) failed)"
+            ),
+        )
     return SubmissionIdentity(
-        matched=matched,
-        verdict="matched" if matched else "mismatch",
+        matched=False,
+        verdict="mismatch",
         expected_sha256=expected,
         live_sha256s=tuple(live_hashes),
         live_moodle_file_ids=tuple(file_ids),
         source=source,
-        error=None if matched else "content hash mismatch",
+        error="content hash mismatch",
     )
 
 

@@ -51,22 +51,34 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
    - Exit 0 + `moodle_grade_status: ok` → record `ok` (value from `moodle_grade`), clear `review_status`, write `publish.json`, then comment.
    - Exit nonzero + `moodle_grade_status: uncertain` → record `uncertain` with `posted` / error, keep `publishing`, **stop** (no comment, no purge). Resume at step 4.
    - Other failure → `fail`, keep `publishing`, stop.
-9. **Comment.** If `proposed_comment` is null/empty, set `moodle_comment.status` to `skipped`. If already `ok`, skip. Otherwise write `local/evaluate/runs/<id>/comment.txt` and:
+9. **Reconcile uncertain comment** (if `moodle_comment.status` is `uncertain`). Write `comment.txt` if missing, then:
 
    ```bash
-   .venv/bin/python -m nure_dl grade <id> --comment-file local/evaluate/runs/<id>/comment.txt
+   .venv/bin/python -m nure_dl grade <id> --comment-file local/evaluate/runs/<id>/comment.txt --check-comment
    ```
 
-   (no `-s`). On success set `moodle_comment` to `{ "status": "ok", "id": <moodle_comment_id>, "error": null }`. On failure set `status` to `fail` with `error`, leave `moodle_grade` as `ok`, keep the local submission, write `publish.json`, and stop.
-10. Write `publish.json` after each outcome change. Always keep `local/evaluate/runs/<id>/`.
-11. **Cleanup after full success.** When `moodle_grade` is `ok` and `moodle_comment` is `ok` or `skipped`, purge downloads + dump if still present:
+   - Exit 0 + `moodle_comment_status: ok` → record `ok` with `id`, continue cleanup. Do **not** post again.
+   - Exit 1 + `missing` → comment never landed; continue at step 10 to post.
+   - Exit 2 + `uncertain` → keep `uncertain` + `publishing`, stop (retry lookup later).
+10. **Comment.** If `proposed_comment` is null/empty, set `moodle_comment.status` to `skipped`. If already `ok`, skip. Otherwise write `local/evaluate/runs/<id>/comment.txt` and:
+
+    ```bash
+    .venv/bin/python -m nure_dl grade <id> --comment-file local/evaluate/runs/<id>/comment.txt
+    ```
+
+    (no `-s`). Outcomes:
+    - Exit 0 + `moodle_comment_status: ok` → `{ "status": "ok", "id": <moodle_comment_id>, "error": null }`.
+    - Exit 2 + `uncertain` → record `uncertain` with `posted` / error, leave `moodle_grade` as `ok`, keep local, write `publish.json`, **stop**. Resume at step 9 (check before re-post).
+    - Other failure → `fail` with `error`, keep grade `ok` and local, stop.
+11. Write `publish.json` after each outcome change. Always keep `local/evaluate/runs/<id>/`.
+12. **Cleanup after full success.** When `moodle_grade` is `ok` and `moodle_comment` is `ok` or `skipped`, purge downloads + dump if still present:
 
     ```bash
     .venv/bin/python -c "from nure_dl.clean import purge_local_submission; from nure_dl.settings import load_settings; purge_local_submission(load_settings().output_dir, '<id>')"
     ```
 
-    Do **not** purge while comment is `pending`/`fail`, grade is `uncertain`, or `review_status` is `awaiting_review` / `publishing`.
-12. Resume: `uncertain`, comment fail, `publishing` with pending score, or `identity inconclusive` → `/evaluate resume <id>`. Do not publish a `superseded` draft.
+    Do **not** purge while comment is `pending`/`fail`/`uncertain`, grade is `uncertain`, or `review_status` is `awaiting_review` / `publishing`.
+13. Resume: grade/comment `uncertain`, comment fail, `publishing` with pending score, or `identity inconclusive` → `/evaluate resume <id>`. Do not publish a `superseded` draft.
 
 ## Outputs
 
@@ -75,4 +87,4 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
 
 ## Check
 
-`moodle_grade.status` is `ok`, and `moodle_comment.status` is `ok` or `skipped`. Write `local/evaluate/runs/<id>/publish.check.md` with first line `pass` or `fail: <why>`. Uncertain → `fail: grade uncertain`. Confirmed replacement → `fail: superseded submission`. Inconclusive identity → `fail: identity inconclusive` (draft stays resumable).
+`moodle_grade.status` is `ok`, and `moodle_comment.status` is `ok` or `skipped`. Write `local/evaluate/runs/<id>/publish.check.md` with first line `pass` or `fail: <why>`. Uncertain grade → `fail: grade uncertain`. Uncertain comment → `fail: comment uncertain`. Confirmed replacement → `fail: superseded submission`. Inconclusive identity → `fail: identity inconclusive` (draft stays resumable).

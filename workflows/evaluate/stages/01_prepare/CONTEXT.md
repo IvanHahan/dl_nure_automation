@@ -25,11 +25,11 @@ Do NOT load: judgment guidelines bodies, prior `result.json` files (except `revi
      .venv/bin/python -m nure_dl refresh
      ```
 
-     Protection is **on by default** (`--protect-evaluate-runs`): keeps ids whose `publish.json` has `review_status` in `awaiting_review`|`publishing`, or `moodle_comment.status` in `pending`|`fail`, or an unreadable receipt. Use `--no-protect-evaluate-runs` only when intentionally wiping those locals.
+     Protection is **on by default** (`--protect-evaluate-runs`): keeps ids whose `publish.json` has `review_status` in `awaiting_review`|`publishing`, or `moodle_comment.status` in `pending`|`fail`|`uncertain`, or an unreadable receipt. Use `--no-protect-evaluate-runs` only when intentionally wiping those locals.
    - **With `regrade`:** `refresh` only — **do not** run `clean-graded`. Already-graded locals must stay indexed.
-   - Skip refresh for a single already-indexed id that is not part of a lab/group refresh scope.
+   - Skip refresh for a single already-indexed id that is not part of a lab/group refresh scope — **except** when that id's `publish.json` has `review_status=superseded`. A replacement can keep the same Moodle submission id while changing file bytes; force a refresh before dump/hash so prepare does not re-judge stale locals.
 3. Build the candidate id list from `python -m nure_dl submissions --json`. Keep on-schedule groups and labs that have `guidelines/<subject>/labs/lab-N/guidelines.md`. Dedupe docx/pdf (prefer `.docx`). With `regrade`, also keep indexed ids for the scope even when Moodle already shows graded.
-4. **Skip drafts awaiting review or mid-publish** unless this is `/evaluate resume`. If `publish.json` `review_status` is `awaiting_review` or `publishing`, record `skipped awaiting review` / `skipped publishing` and do **not** re-prepare or re-judge (continue via `/evaluate resume <id>`). If `review_status` is **`superseded`**, do **not** skip — treat as a fresh candidate after refresh.
+4. **Skip drafts awaiting review or mid-publish** unless this is `/evaluate resume`. If `publish.json` `review_status` is `awaiting_review` or `publishing`, record `skipped awaiting review` / `skipped publishing` and do **not** re-prepare or re-judge (continue via `/evaluate resume <id>`). If `review_status` is **`superseded`**, do **not** skip — refresh (step 2) then treat as a fresh candidate.
 5. Create `local/evaluate/batches/<batch_id>/queue.md` listing every selected id and skip reasons for the rest.
 6. For each selected id, from repo root:
    1. `python -m nure_dl grade-status <id>` — skip when `needs_grading: false` unless `regrade`.

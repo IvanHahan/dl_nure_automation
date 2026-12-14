@@ -18,6 +18,7 @@ from nure_dl.settings import Settings
 
 _COMMENT_INIT_RE = re.compile(r"M\.core_comment\.init\(Y,\s*(\{[^}]+\})")
 _SESSKEY_RE = re.compile(r'"sesskey":"([^"]+)"')
+_TAG_RE = re.compile(r"<[^>]+>")
 
 
 @dataclass(frozen=True)
@@ -33,14 +34,29 @@ class CommentTarget:
     sesskey: str
 
 
+@dataclass(frozen=True)
+class CommentSubmitResult:
+    """Outcome of posting or reconciling a Moodle submission comment."""
+
+    status: str  # ok | uncertain | missing
+    id: str | None
+    posted: str
+    error: str | None = None
+
+
 def post_submission_comment(
     settings: Settings,
     rec: SubmissionRecord,
     content: str,
     *,
     output_dir: Path | None = None,
-) -> dict:
-    """Post ``content`` to the submission comments area for ``rec`` on DL."""
+) -> CommentSubmitResult:
+    """Post ``content`` to the submission comments area for ``rec`` on DL.
+
+    Returns ``status=ok`` when Moodle returns a comment id. If the POST may have
+    succeeded but the response is lost, returns ``status=uncertain`` so callers
+    can reconcile before retrying.
+    """
     text = content.strip()
     if not text:
         raise SystemExit("Comment text is empty.")
@@ -59,23 +75,130 @@ def post_submission_comment(
             "component": target.component,
             "content": text,
         }
-        response = client.post_form("/comment/comment_ajax.php", payload)
+        try:
+            response = client.post_form(
+                "/comment/comment_ajax.php",
+                payload,
+                allow_login_redirect=True,
+            )
+        except SystemExit as exc:
+            return CommentSubmitResult(
+                status="uncertain",
+                id=None,
+                posted=text,
+                error=f"comment POST aborted (may have saved): {exc}",
+            )
+        except Exception as exc:  # noqa: BLE001 — timeout / connection after send
+            logger.warning(
+                "Comment POST lost response for {} / {}: {}",
+                rec.lab_title,
+                rec.student_name,
+                exc,
+            )
+            return CommentSubmitResult(
+                status="uncertain",
+                id=None,
+                posted=text,
+                error=f"comment POST failed or lost response: {exc}",
+            )
+
+        if "/login/index.php" in str(response.url):
+            return CommentSubmitResult(
+                status="uncertain",
+                id=None,
+                posted=text,
+                error=(
+                    "redirected to login while posting comment "
+                    "(session may have expired; comment may or may not have saved)"
+                ),
+            )
+
         try:
             data = response.json()
         except json.JSONDecodeError as exc:
-            raise SystemExit(
-                f"Moodle comment API returned non-JSON: {response.text[:200]!r}"
-            ) from exc
+            return CommentSubmitResult(
+                status="uncertain",
+                id=None,
+                posted=text,
+                error=f"comment API returned non-JSON after POST: {exc}",
+            )
         if not isinstance(data, dict) or "id" not in data:
-            raise SystemExit(f"Unexpected comment API response: {data!r}")
+            return CommentSubmitResult(
+                status="uncertain",
+                id=None,
+                posted=text,
+                error=f"unexpected comment API response: {data!r}",
+            )
+        comment_id = str(data["id"])
         logger.info(
             "Posted comment id={} on {} / {} (user {})",
-            data["id"],
+            comment_id,
             rec.lab_title,
             rec.student_name,
             user_id,
         )
-        return data
+        return CommentSubmitResult(
+            status="ok",
+            id=comment_id,
+            posted=text,
+        )
+
+
+def find_submission_comment(
+    settings: Settings,
+    rec: SubmissionRecord,
+    content: str,
+    *,
+    output_dir: Path | None = None,
+) -> CommentSubmitResult:
+    """Look for an existing submission comment matching ``content``.
+
+    Used to reconcile ``uncertain`` posts before retrying. Returns ``ok`` with
+    the matching id, ``missing`` when the thread is readable but has no match,
+    or ``uncertain`` when the lookup itself fails.
+    """
+    text = content.strip()
+    if not text:
+        raise SystemExit("Comment text is empty.")
+    needle = _normalize_comment_text(text)
+
+    try:
+        with MoodleClient(settings.base_url, settings.session) as client:
+            assign_id, user_id = ensure_moodle_ids(client, settings, rec, output_dir)
+            target = load_comment_target(client, assign_id, user_id)
+            comments = _fetch_comment_list(client, target)
+    except SystemExit as exc:
+        return CommentSubmitResult(
+            status="uncertain",
+            id=None,
+            posted=text,
+            error=f"comment lookup aborted: {exc}",
+        )
+    except Exception as exc:  # noqa: BLE001
+        return CommentSubmitResult(
+            status="uncertain",
+            id=None,
+            posted=text,
+            error=f"comment lookup failed: {exc}",
+        )
+
+    for item in comments:
+        comment_id = item.get("id")
+        raw = item.get("content")
+        if comment_id is None or raw is None:
+            continue
+        if _normalize_comment_text(str(raw)) == needle:
+            return CommentSubmitResult(
+                status="ok",
+                id=str(comment_id),
+                posted=text,
+            )
+    return CommentSubmitResult(
+        status="missing",
+        id=None,
+        posted=text,
+        error="proposed comment not found on Moodle",
+    )
 
 
 def load_comment_target(
@@ -155,6 +278,65 @@ def resolve_assign_and_user(
         f"Could not find student «{rec.student_name}» on grading tables for "
         f"«{rec.lab_title}». Re-run `download` or check the name on DL."
     )
+
+
+def _fetch_comment_list(
+    client: MoodleClient,
+    target: CommentTarget,
+) -> list[dict]:
+    comments: list[dict] = []
+    page = 0
+    while page <= 20:
+        payload = {
+            "sesskey": target.sesskey,
+            "action": "get",
+            "client_id": target.client_id,
+            "itemid": target.itemid,
+            "area": target.area,
+            "courseid": target.courseid,
+            "contextid": target.contextid,
+            "component": target.component,
+            "page": page,
+        }
+        response = client.post_form(
+            "/comment/comment_ajax.php",
+            payload,
+            allow_login_redirect=True,
+        )
+        if "/login/index.php" in str(response.url):
+            raise SystemExit(
+                "Redirected to login while listing comments — MoodleSession expired."
+            )
+        data = response.json()
+        if not isinstance(data, dict):
+            raise SystemExit(f"Unexpected comment list response: {data!r}")
+        if data.get("error"):
+            raise SystemExit(f"Comment list error: {data.get('error')}")
+        batch = data.get("list") or []
+        if not isinstance(batch, list):
+            raise SystemExit(f"Unexpected comment list payload: {data!r}")
+        comments.extend(item for item in batch if isinstance(item, dict))
+        count = data.get("count")
+        if not batch:
+            break
+        if isinstance(count, int) and len(comments) >= count:
+            break
+        page += 1
+    return comments
+
+
+def _normalize_comment_text(value: str) -> str:
+    plain = _TAG_RE.sub(" ", value)
+    plain = plain.replace("&nbsp;", " ").replace("&#160;", " ")
+    for entity, char in (
+        ("&amp;", "&"),
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&quot;", '"'),
+        ("&#39;", "'"),
+    ):
+        plain = plain.replace(entity, char)
+    return re.sub(r"\s+", " ", plain).casefold().strip()
 
 
 def _find_matching_labs(
