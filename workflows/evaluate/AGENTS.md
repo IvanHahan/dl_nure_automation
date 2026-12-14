@@ -23,7 +23,8 @@ Grade ХНУРЕ DL lab submissions: prepare → judge → publish to Moodle.
 | judge passed and `--review` | stop; `review_status=awaiting_review` under `local/evaluate/runs/<id>/` | wait for `/evaluate resume` |
 | later auto `/evaluate` hits `awaiting_review` or `publishing` | skip — do not overwrite | continue other ids |
 | `review_status=superseded` (confirmed content mismatch) | allow prepare; archive old receipts / reset Moodle outcomes | new prepare/judge |
-| identity `inconclusive`, or grade/comment `uncertain`/`attempting` | keep draft; resume later — **not** superseded; reconcile unfinished writes before re-POST | [03_publish](stages/03_publish/CONTEXT.md) via `resume` |
+| identity `inconclusive`, or grade/comment `uncertain`/`attempting` | keep draft; resume later — **not** superseded; keep attempt state until final check; reconcile before re-POST | [03_publish](stages/03_publish/CONTEXT.md) via `resume` |
+| ambiguous grade authorship | park for instructor; confirm→comment or close without feedback | [03_publish](stages/03_publish/CONTEXT.md) §Ambiguous authorship |
 | `/evaluate resume` / `publish` [id…] | [03_publish](stages/03_publish/CONTEXT.md) only — **do not** re-run prepare/judge; `regrade` comes from `publish.json` | stage check |
 | comment-only retry (grade ok, comment fail) | [03_publish](stages/03_publish/CONTEXT.md) via `resume` | stage check |
 | asked for status | scan `local/evaluate/batches/*/queue.md` and `local/evaluate/runs/*/publish.json` | report what exists |

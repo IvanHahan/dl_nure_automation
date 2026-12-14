@@ -36,11 +36,11 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
    1. Live content identity (step 5). On `mismatch` → `superseded` / stop. On `inconclusive` → keep current grade status + `publishing`, stop (retry later).
    2. `python -m nure_dl grade-status <id>` (read current Moodle grade + `needs_grading`).
    3. **Confirm success** (confirmed Moodle write only): identity **matched**, receipt status is **`uncertain`** (POST was sent; response lost — not merely `attempting` intent), saved non-null **`posted`**, Moodle grade equals that `posted` value (not merely `final_score`), and `needs_grading` is false → set `ok` (clear `baseline`), atomically write `publish.json`, continue at comment (keep `publishing` until comment completes, unless comment will be `skipped`). Do not call `-s`.
-   4. **Ambiguous match (intent only):** receipt is still **`attempting`** (saved before POST; no evidence the CLI ran), live Moodle grade equals saved `posted`, and `needs_grading` is false → an instructor (or other writer) may have entered the same score in the pre-POST gap. Keep `attempting` + `publishing`, set a clear `error` such as `ambiguous grade authorship — instructor review required`, atomically write, **stop**. Do **not** claim `ok`, do **not** POST `-s`, do **not** publish the comment.
-   5. **Authorized retry** (intended write never applied; safe to re-POST `-s`). Identity must be **matched**, and live Moodle grade must still equal the receipt’s original `moodle_grade.baseline` (missing/`null` baseline = was ungraded / empty). Then either:
+   4. **Ambiguous match (intent only):** receipt is still **`attempting`** (saved before POST; no evidence the CLI ran), live Moodle grade equals saved `posted`, and `needs_grading` is false → an instructor (or other writer) may have entered the same score in the pre-POST gap. Keep `attempting` + `publishing`, set `error` to `ambiguous grade authorship — instructor review required`, atomically write, **stop**. Do **not** claim `ok`, do **not** POST `-s`, do **not** publish the comment. Resolution: see **Ambiguous authorship** below.
+   5. **Authorized retry candidate** (intended write may not have applied). Identity must be **matched**, and live Moodle grade must still equal the receipt’s original `moodle_grade.baseline` (missing/`null` baseline = was ungraded / empty). Then either:
       - **Score change still pending:** live grade does **not** equal `posted` (interrupted regrade, e.g. baseline `60`, posted `80`, Moodle still `60` even with `needs_grading: false`), or
       - **Same-score resubmission still queued:** live grade **equals** `posted` **and** `needs_grading` is true (Moodle kept the old numeric score while the verified replacement still needs grading; confirm-success cannot fire because the queue is open).
-      - Action: set `status` back to `pending` (keep `posted` + original `baseline` unchanged), atomically write `publish.json`, continue at step 8. Do **not** set `blocked`.
+      - Action: **keep** `status` as `attempting` or `uncertain` (do **not** reset to `pending`), keep `posted` + original `baseline`, continue at step 8 for the **final** status check before any new write. A late-arriving original POST must still be recognizable there. Do **not** set `blocked`.
    6. **Foreign overwrite / drifted grade:** identity matched, but live Moodle grade equals neither `baseline` nor `posted` (someone else changed the grade after our receipt) → keep `uncertain`/`attempting` + `publishing`, stop. Do **not** retry `-s` and do **not** treat as success.
    7. Otherwise keep `uncertain`/`attempting` + `publishing` (do not complete or purge).
 5. **Live content identity** (before any new `--score`, and before accepting unfinished/uncertain reconciliation):
@@ -62,14 +62,15 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
 7. **Retain local until comment is done.** While `proposed_comment` is non-empty and `moodle_comment` is not `ok`/`skipped`, every `-s` **must** use `--keep-local`.
 8. **Grade (split from comment).** If already `ok`, skip. Otherwise:
 
-   **Before** calling Moodle:
+   **Before** calling Moodle — final check (receipt must still be `attempting`/`uncertain` when arriving from step 4.5):
    1. Run `python -m nure_dl grade-status <id>` again and treat this read as authoritative. Order matters — **reconcile a late-arriving score before any block/retry decision**:
-      - **Confirmed write only:** if receipt status is **`uncertain`** (POST was sent) **and** live Moodle grade equals saved **`posted`** **and** `needs_grading` is false → the POST **landed**. Set `ok` (clear `baseline`), atomically write, continue at comment. Do **not** set `blocked` and do **not** POST `-s` again. `attempting` alone is only recorded intent before the CLI runs — never claim authorship from it. A fresh draft’s `final_score` alone is also not evidence.
+      - **Confirmed write only:** if receipt status is **`uncertain`** (POST was sent) **and** live Moodle grade equals saved **`posted`** **and** `needs_grading` is false → the POST **landed**. Set `ok` (clear `baseline` / `error`), atomically write, continue at comment. Do **not** set `blocked` and do **not** POST `-s` again. `attempting` alone is only recorded intent before the CLI runs — never claim authorship from it. A fresh draft’s `final_score` alone is also not evidence.
       - Else if receipt is **`attempting`**, live grade equals saved `posted`, and `needs_grading` is false → **ambiguous authorship** (step 4.4): stop for instructor review; do not claim `ok`, block-as-foreign, or overwrite.
+      - Else if receipt is still `attempting`/`uncertain`, live grade still equals original `baseline`, and a retry is still authorized (score change pending, or same-score with `needs_grading: true`) → proceed to step 8.2 to (re)persist intent and POST. Keep the attempt state until this decision; only the new write receipt may refresh `attempting`.
       - Else if `needs_grading: false` and `regrade` is not true → set `blocked`, clear `review_status`, atomically write, stop (do **not** POST; an instructor may have graded between an earlier check and now).
-      - Else if this is a **retry** of an existing receipt that already has `baseline` set: the live grade must still equal that original `baseline` (or, for the same-score queued case, equal `baseline`/`posted` with `needs_grading: true`). If the live grade has drifted to a third value → stop with `uncertain`/`fail` as in step 4.6; do **not** overwrite.
-      - Otherwise capture live grade as **`baseline`** (current score string, or `null` if ungraded / empty). On first attempt this is the first baseline; on authorized retry keep the original baseline already on the receipt (do not replace it with a drifted value).
-   2. Atomically persist the intended write:
+      - Else if live grade has drifted to a third value (neither `baseline` nor `posted`) → stop with `uncertain`/`fail` as in step 4.6; do **not** overwrite.
+      - Else if this is a **first** write (status still `pending`): capture live grade as **`baseline`** (current score string, or `null` if ungraded / empty), then continue to 8.2.
+   2. Atomically persist the intended write (**only after** the final check above chooses to send `-s`). Refresh/keep `attempting` here — never clear attempt state earlier solely to enter this step:
 
    ```json
    "moodle_grade": {
@@ -80,6 +81,8 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
      "error": null
    }
    ```
+
+   On a retry, keep the **original** `baseline` already on the receipt (do not replace it with a drifted value).
 
    Then:
 
@@ -148,7 +151,23 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
     ```
 
     Do **not** purge while comment is `pending`/`fail`/`uncertain`/`attempting`, grade is `uncertain`/`attempting`, or `review_status` is `awaiting_review` / `publishing`.
-13. Resume: grade/comment `uncertain` or `attempting`, comment fail, `publishing` with pending score, or `identity inconclusive` → `/evaluate resume <id>`. Do not publish a `superseded` draft.
+13. Resume: grade/comment `uncertain` or `attempting`, comment fail, `publishing` with pending score, or `identity inconclusive` → `/evaluate resume <id>`. Do not publish a `superseded` draft. Ambiguous authorship stays parked until an instructor resolves it (below) — automatic resume alone must not loop forever without that edit.
+
+## Ambiguous authorship (instructor resolution)
+
+When `moodle_grade.error` is `ambiguous grade authorship — instructor review required` (status still `attempting`, `review_status=publishing`), automatic `/evaluate` skips the id and `/evaluate resume` repeats the stop until `publish.json` is edited. Resolve **once** by atomically editing `publish.json`:
+
+1. **Confirm the live score and continue feedback** (treat Moodle’s score as the intended outcome; post the prepared comment):
+   - Set `moodle_grade` to `{ "status": "ok", "value": "<posted or live score>", "posted": "<same>", "baseline": null, "error": null }`.
+   - Leave `moodle_comment` pending and `review_status` as `publishing` (or `null` then resume will set publishing).
+   - Run `/evaluate resume <id>` → comment step only (no `-s`).
+2. **Close without our feedback** (score was entered independently; do not post the prepared comment):
+   - Set `moodle_grade` to `{ "status": "ok", "value": "<live Moodle score>", "posted": "<live>", "baseline": null, "error": null }`.
+   - Set `moodle_comment` to `{ "status": "skipped", "id": null, "posted": null, "error": null, "known_ids": null, "author_userid": null }`.
+   - Set `review_status` to `null`.
+   - Write `publish.check.md` as `pass` (or `fail: closed without comment` if you want it flagged). Do **not** POST comment or `-s`. Cleanup/purge rules for a completed run apply when grade is `ok` and comment is `skipped`.
+
+Do not clear the ambiguity by resetting to `pending` and re-POSTing `-s` while Moodle already shows the matching score — that races the instructor’s write.
 
 ## Outputs
 
@@ -157,4 +176,4 @@ Do NOT load: other ids' judgments. Do not re-run prepare/judge on `resume`.
 
 ## Check
 
-`moodle_grade.status` is `ok`, and `moodle_comment.status` is `ok` or `skipped`. Write `local/evaluate/runs/<id>/publish.check.md` with first line `pass` or `fail: <why>`. Unfinished attempt → `fail: grade attempting` / `fail: comment attempting`. Ambiguous authorship (intent-only `attempting` + matching live score) → `fail: ambiguous grade authorship`. Uncertain grade → `fail: grade uncertain`. Uncertain comment → `fail: comment uncertain`. Confirmed replacement → `fail: superseded submission`. Inconclusive identity → `fail: identity inconclusive` (draft stays resumable).
+`moodle_grade.status` is `ok`, and `moodle_comment.status` is `ok` or `skipped`. Write `local/evaluate/runs/<id>/publish.check.md` with first line `pass` or `fail: <why>`. Unfinished attempt → `fail: grade attempting` / `fail: comment attempting`. Ambiguous authorship → `fail: ambiguous grade authorship` (until instructor resolves). Uncertain grade → `fail: grade uncertain`. Uncertain comment → `fail: comment uncertain`. Confirmed replacement → `fail: superseded submission`. Inconclusive identity → `fail: identity inconclusive` (draft stays resumable).
