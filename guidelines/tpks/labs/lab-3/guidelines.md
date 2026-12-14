@@ -16,7 +16,7 @@ Check the following Task 2 requirements:
 
 - The SystemVerilog interface is implemented correctly and connects the right inputs and outputs to the machine from Task 1.
 - The test program uses that interface to drive and observe the machine.
-- The program calls `randomize()` to generate the test inputs it drives through the interface.
+- The program generates test inputs via `randomize()` or `$urandom` / `urandom` (Riviera Pro may block `randomize()`).
 
 Mark Task 2 **INCORRECT** when a core component or required behavior is missing. Apply the shared deductions to localized issues in a verifiable implementation.
 
