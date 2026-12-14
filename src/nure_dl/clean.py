@@ -156,7 +156,7 @@ def protected_evaluate_run_ids(runs_dir: Path) -> frozenset[str]:
         if (
             review_status in {"awaiting_review", "publishing"}
             or comment_status in unfinished
-            or grade_status in {"uncertain", "attempting"}
+            or grade_status in {"uncertain", "attempting", "fail"}
         ):
             protected.add(submission_id)
     return frozenset(protected)
