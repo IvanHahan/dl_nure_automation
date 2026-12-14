@@ -14,6 +14,7 @@ labs/lab-N/
 | `labs/lab-2/` | Лабораторна робота 2 — поведінкові/структурні SV-моделі |
 | [labs/lab-3/](labs/lab-3/guidelines.md) | Лабораторна робота 3 — автомати Мура та Мілі |
 | [labs/lab-4/](labs/lab-4/guidelines.md) | Лабораторна робота 4 — ALU та клас транзакцій |
+| [labs/lab-5/](labs/lab-5/guidelines.md) | Лабораторна робота 5 — асерції |
 
 Schedule: put the I@S HTML in `local/schedule/`, then `python -m nure_dl schedule-parse` → `local/schedule/parsed.json`.
 Held-on: `python -m nure_dl held-date` (Lab N = N-th `ТПКС Лб` for the group). Reuse `held/*.json` if present.
