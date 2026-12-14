@@ -25,7 +25,7 @@ Do NOT load: judgment guidelines bodies, prior `result.json` files (except `revi
      .venv/bin/python -m nure_dl refresh
      ```
 
-     Protection is **on by default** (`--protect-evaluate-runs`): keeps ids whose `publish.json` has `review_status` in `awaiting_review`|`publishing`, or `moodle_comment.status` in `pending`|`fail`|`uncertain`, or an unreadable receipt. Use `--no-protect-evaluate-runs` only when intentionally wiping those locals.
+     Protection is **on by default** (`--protect-evaluate-runs`): keeps ids whose `publish.json` has `review_status` in `awaiting_review`|`publishing`, or `moodle_comment.status` in `pending`|`fail`|`uncertain`|`attempting`, or grade `uncertain`|`attempting`, or an unreadable receipt. Use `--no-protect-evaluate-runs` only when intentionally wiping those locals.
    - **With `regrade`:** `refresh` only — **do not** run `clean-graded`. Already-graded locals must stay indexed.
    - Skip refresh for a single already-indexed id that is not part of a lab/group refresh scope — **except** when that id's `publish.json` has `review_status=superseded`. A replacement can keep the same Moodle submission id while changing file bytes; force a refresh before dump/hash so prepare does not re-judge stale locals.
 3. Build the candidate id list from `python -m nure_dl submissions --json`. Keep on-schedule groups and labs that have `guidelines/<subject>/labs/lab-N/guidelines.md`. Dedupe docx/pdf (prefer `.docx`). With `regrade`, also keep indexed ids for the scope even when Moodle already shows graded.

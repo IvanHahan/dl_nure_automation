@@ -17,7 +17,11 @@ from nure_dl.clean import (
     purge_local_submission,
 )
 from nure_dl.client import MoodleClient
-from nure_dl.comments import find_submission_comment, post_submission_comment
+from nure_dl.comments import (
+    find_submission_comment,
+    post_submission_comment,
+    snapshot_submission_comments,
+)
 from nure_dl.dump import dump_report
 from nure_dl.grade import prepare_grade, print_prep, save_grade_result
 from nure_dl.grade_cap import (
@@ -217,13 +221,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Read Moodle submission comment text from a file (UTF-8)",
     )
     grade.add_argument(
+        "--snapshot-comment",
+        action="store_true",
+        help=(
+            "List current submission comment ids and grader userid "
+            "(persist before posting so resume can reconcile). "
+            "Incompatible with --score/--save/--notify/--check-comment/--comment*."
+        ),
+    )
+    grade.add_argument(
         "--check-comment",
         action="store_true",
         help=(
             "With --comment/--comment-file, only look up whether that text "
             "already exists on Moodle (reconcile uncertain posts; do not post). "
             "Requires --known-comment-ids and --comment-author-userid. "
-            "Incompatible with --score/--save/--notify."
+            "Incompatible with --score/--save/--notify/--snapshot-comment."
         ),
     )
     grade.add_argument(
@@ -497,16 +510,46 @@ def _cmd_refresh(args: argparse.Namespace) -> None:
 
 
 def _cmd_grade(args: argparse.Namespace) -> int:
-    if args.check_comment and (
-        args.score is not None or args.save is not None or args.notify
+    comment = _grade_comment_text(args)
+    if args.snapshot_comment and (
+        args.score is not None
+        or args.save is not None
+        or args.notify
+        or args.check_comment
+        or comment is not None
     ):
         raise SystemExit(
-            "--check-comment cannot be combined with --score, --save, or --notify"
+            "--snapshot-comment cannot be combined with --score, --save, "
+            "--notify, --check-comment, --comment, or --comment-file"
+        )
+    if args.check_comment and (
+        args.score is not None
+        or args.save is not None
+        or args.notify
+        or args.snapshot_comment
+    ):
+        raise SystemExit(
+            "--check-comment cannot be combined with --score, --save, "
+            "--notify, or --snapshot-comment"
         )
     settings = load_settings()
     root = Path(args.output) if args.output else settings.output_dir
     prep = prepare_grade(root, args.submission_id)
     print_prep(prep)
+    if args.snapshot_comment:
+        result = snapshot_submission_comments(
+            settings,
+            prep.submission,
+            output_dir=root,
+        )
+        print(f"moodle_comment_status: {result.status}")
+        if result.known_ids is not None:
+            print(f"moodle_comment_known_ids: {','.join(result.known_ids)}")
+        if result.author_userid:
+            print(f"moodle_comment_author_userid: {result.author_userid}")
+        if result.error:
+            print(f"moodle_comment_error: {result.error}")
+        return 0 if result.status == "ok" else 1
     if args.save is not None:
         payload = json.loads(Path(args.save).read_text(encoding="utf-8"))
         path = save_grade_result(
@@ -537,7 +580,6 @@ def _cmd_grade(args: argparse.Namespace) -> int:
         else:
             # Structured uncertain output already printed; nonzero for callers.
             return 2
-    comment = _grade_comment_text(args)
     if args.check_comment and comment is None:
         raise SystemExit("--check-comment requires --comment or --comment-file")
     if comment is not None:

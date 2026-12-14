@@ -195,6 +195,53 @@ def post_submission_comment(
         )
 
 
+def snapshot_submission_comments(
+    settings: Settings,
+    rec: SubmissionRecord,
+    *,
+    output_dir: Path | None = None,
+) -> CommentSubmitResult:
+    """List current submission comment ids and the logged-in grader userid.
+
+    Used to persist a pre-POST receipt (``attempting``) before calling
+    ``post_submission_comment``, so a crash after Moodle accepts the write can
+    still reconcile without duplicating.
+    """
+    try:
+        with MoodleClient(settings.base_url, settings.session) as client:
+            assign_id, user_id = ensure_moodle_ids(client, settings, rec, output_dir)
+            target = load_comment_target(client, assign_id, user_id)
+            comments = _fetch_comment_list(client, target)
+    except SystemExit as exc:
+        return CommentSubmitResult(
+            status="fail",
+            id=None,
+            posted="",
+            error=f"comment snapshot aborted: {exc}",
+            known_ids=None,
+            author_userid=None,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return CommentSubmitResult(
+            status="fail",
+            id=None,
+            posted="",
+            error=f"comment snapshot failed: {exc}",
+            known_ids=None,
+            author_userid=None,
+        )
+    known_ids = tuple(
+        str(item["id"]) for item in comments if item.get("id") is not None
+    )
+    return CommentSubmitResult(
+        status="ok",
+        id=None,
+        posted="",
+        known_ids=known_ids,
+        author_userid=target.viewer_userid,
+    )
+
+
 def find_submission_comment(
     settings: Settings,
     rec: SubmissionRecord,

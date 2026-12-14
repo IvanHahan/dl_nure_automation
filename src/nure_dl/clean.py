@@ -116,14 +116,15 @@ def clean_result_as_dict(result: CleanResult) -> dict:
 def protected_evaluate_run_ids(runs_dir: Path) -> frozenset[str]:
     """Ids whose evaluate run still needs the local submission on disk.
 
-    Protects awaiting-review drafts and any run whose Moodle comment is still
-    ``pending``, ``fail``, or ``uncertain`` (comment retry / reconcile needs
-    the index entry).
+    Protects awaiting-review drafts and any run whose Moodle grade/comment is
+    still ``pending``, ``fail``, ``uncertain``, or ``attempting`` (retry /
+    reconcile needs the index entry).
     """
     root = runs_dir.resolve()
     if not root.is_dir():
         return frozenset()
     protected: set[str] = set()
+    unfinished = {"pending", "fail", "uncertain", "attempting"}
     for publish_path in root.glob("*/publish.json"):
         run_id = publish_path.parent.name.strip()
         try:
@@ -148,13 +149,15 @@ def protected_evaluate_run_ids(runs_dir: Path) -> frozenset[str]:
         review_status = data.get("review_status")
         comment = data.get("moodle_comment")
         comment_status = comment.get("status") if isinstance(comment, dict) else None
+        grade = data.get("moodle_grade")
+        grade_status = grade.get("status") if isinstance(grade, dict) else None
         if review_status == "superseded":
             continue
-        if review_status in {"awaiting_review", "publishing"} or comment_status in {
-            "pending",
-            "fail",
-            "uncertain",
-        }:
+        if (
+            review_status in {"awaiting_review", "publishing"}
+            or comment_status in unfinished
+            or grade_status in {"uncertain", "attempting"}
+        ):
             protected.add(submission_id)
     return frozenset(protected)
 
