@@ -1,0 +1,18 @@
+{
+  "submission_id": "",
+  "moodle_file_id": null,
+  "moodle_user_id": null,
+  "assign_id": null,
+  "content_sha256": null,
+  "receipts_reset": false,
+  "student_name": "",
+  "group": "",
+  "lab_title": "",
+  "subject": "tpks",
+  "lab_number": null,
+  "held_on": null,
+  "dump_dir": "",
+  "text_path": "",
+  "guidelines_path": "",
+  "skip_reason": null
+}

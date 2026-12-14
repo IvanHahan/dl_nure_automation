@@ -1,6 +1,6 @@
 # Evaluation guidelines
 
-Grouped by subject. The `nure-lab-evaluate` skill picks the subject folder, then the lab folder.
+Grouped by subject. `/evaluate` (via `workflows/evaluate/`) picks the subject folder, then the lab folder.
 
 | Folder | Subject |
 |--------|---------|

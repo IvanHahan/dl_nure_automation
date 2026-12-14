@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Assignment grading</title>
+</head>
+<body>
+  <!-- Shape mirrors Moodle page_requirements_manager M.cfg (camelCase userId). -->
+  <script>
+  M.cfg = {
+    "wwwroot":"https://dl.nure.ua",
+    "homeurl":null,
+    "sesskey":"TestSessKey1",
+    "theme":"boost",
+    "courseId":42,
+    "contextid":1001,
+    "siteId":1,
+    "userId":4242,
+    "currentlogin":1700000000
+  };
+  </script>
+  <div class="hidden">"sesskey":"TestSessKey1"</div>
+  <script>
+  M.core_comment.init(Y, {
+    "client_id":"client-abc",
+    "itemid":99,
+    "contextid":1001,
+    "courseid":42,
+    "component":"assignsubmission_comments",
+    "commentarea":"submission_comments"
+  });
+  </script>
+</body>
+</html>

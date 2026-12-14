@@ -1,0 +1,28 @@
+{
+  "submission_id": "",
+  "regrade": false,
+  "review_status": null,
+  "task_score": null,
+  "final_score": null,
+  "held_on": null,
+  "submitted_on": null,
+  "days_after": null,
+  "max_grade": null,
+  "proposed_comment": null,
+  "moodle_grade": {
+    "status": "pending",
+    "value": null,
+    "posted": null,
+    "baseline": null,
+    "error": null
+  },
+  "moodle_comment": {
+    "status": "pending",
+    "id": null,
+    "posted": null,
+    "error": null,
+    "known_ids": null,
+    "author_userid": null
+  }
+}
+

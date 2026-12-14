@@ -11,7 +11,7 @@ from loguru import logger
 
 from nure_dl.client import MoodleClient
 from nure_dl.comments import ensure_moodle_ids
-from nure_dl.grading import grading_url, has_next_page
+from nure_dl.grading import grading_url, has_next_page, parse_ungraded_files
 from nure_dl.index import SubmissionRecord
 from nure_dl.settings import Settings
 
@@ -37,6 +37,7 @@ class GradeStatus:
     lab_title: str
     group: str
     submission_id: str
+    live_moodle_file_ids: tuple[str, ...] = ()
 
 
 def check_grade_status(
@@ -75,6 +76,7 @@ def check_grade_status(
                 lab_title=rec.lab_title,
                 group=rec.group,
                 submission_id=rec.id,
+                live_moodle_file_ids=queue.moodle_file_ids,
             )
 
         # Not in requiregrading → nothing left to grade for evaluate/clean.
@@ -90,6 +92,7 @@ def check_grade_status(
             lab_title=rec.lab_title,
             group=rec.group,
             submission_id=rec.id,
+            live_moodle_file_ids=(),
         )
 
 
@@ -106,6 +109,7 @@ def grade_status_as_dict(status: GradeStatus) -> dict:
 class _QueueRow:
     resubmitted: bool
     grade: str | None = None
+    moodle_file_ids: tuple[str, ...] = ()
 
 
 def _requiregrading_index(
@@ -118,6 +122,7 @@ def _requiregrading_index(
         return cached
 
     rows: dict[str, _QueueRow] = {}
+    files_by_user: dict[str, list[str]] = {}
     page = 0
     while True:
         html = client.get_text(grading_url(base_url, assign_id, page=page))
@@ -135,11 +140,25 @@ def _requiregrading_index(
                 resubmitted=bool(_RESUBMITTED_RE.search(text)),
                 grade=grade,
             )
+        for item in parse_ungraded_files(html, base_url):
+            if not item.moodle_user_id or not item.moodle_file_id:
+                continue
+            files_by_user.setdefault(item.moodle_user_id, []).append(
+                item.moodle_file_id
+            )
         if not has_next_page(html):
             break
         page += 1
         if page > 50:
             break
+
+    for user_id, row in list(rows.items()):
+        file_ids = tuple(dict.fromkeys(files_by_user.get(user_id, ())))
+        rows[user_id] = _QueueRow(
+            resubmitted=row.resubmitted,
+            grade=row.grade,
+            moodle_file_ids=file_ids,
+        )
 
     logger.debug(
         "Cached requiregrading for assign {}: {} student(s)", assign_id, len(rows)

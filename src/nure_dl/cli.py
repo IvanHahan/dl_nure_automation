@@ -17,7 +17,11 @@ from nure_dl.clean import (
     purge_local_submission,
 )
 from nure_dl.client import MoodleClient
-from nure_dl.comments import post_submission_comment
+from nure_dl.comments import (
+    find_submission_comment,
+    post_submission_comment,
+    snapshot_submission_comments,
+)
 from nure_dl.dump import dump_report
 from nure_dl.grade import prepare_grade, print_prep, save_grade_result
 from nure_dl.grade_cap import (
@@ -39,6 +43,10 @@ from nure_dl.schedule import (
 )
 from nure_dl.service import download_ungraded
 from nure_dl.settings import load_settings
+from nure_dl.submission_identity import (
+    submission_identity_as_dict,
+    verify_submission_identity,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -108,6 +116,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="List graded locals without deleting",
+    )
+    clean.add_argument(
+        "--exclude-id",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="Keep this submission id even when Moodle shows graded (repeatable)",
+    )
+    clean.add_argument(
+        "--protect-evaluate-runs",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "Keep ids with local/evaluate/runs/*/publish.json still awaiting "
+            "review/publishing or with moodle_comment pending/fail "
+            "(default: on; use --no-protect-evaluate-runs to disable)"
+        ),
     )
     clean.add_argument("--json", action="store_true", help="Machine-readable JSON")
 
@@ -196,6 +221,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="Read Moodle submission comment text from a file (UTF-8)",
     )
     grade.add_argument(
+        "--snapshot-comment",
+        action="store_true",
+        help=(
+            "List current submission comment ids and grader userid "
+            "(persist before posting so resume can reconcile). "
+            "Incompatible with --score/--save/--notify/--check-comment/--comment*."
+        ),
+    )
+    grade.add_argument(
+        "--check-comment",
+        action="store_true",
+        help=(
+            "With --comment/--comment-file, only look up whether that text "
+            "already exists on Moodle (reconcile uncertain posts; do not post). "
+            "Requires --known-comment-ids and --comment-author-userid. "
+            "Incompatible with --score/--save/--notify/--snapshot-comment."
+        ),
+    )
+    grade.add_argument(
+        "--known-comment-ids",
+        default=None,
+        help=(
+            "Comma-separated comment ids that existed before an uncertain POST "
+            "(required with --check-comment)"
+        ),
+    )
+    grade.add_argument(
+        "--comment-author-userid",
+        default=None,
+        help=("Moodle userid of the grader who posted (required with --check-comment)"),
+    )
+    grade.add_argument(
         "--keep-local",
         action="store_true",
         help="With --score, keep the local file and dump (default: delete after grading)",
@@ -262,6 +319,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Downloads root containing submissions.json",
     )
     status.add_argument("--json", action="store_true", help="Machine-readable JSON")
+
+    identity = sub.add_parser(
+        "submission-identity",
+        help="Compare prepare-time content hash to the live Moodle submission file(s)",
+    )
+    identity.add_argument("submission_id", help="Id from submissions.json")
+    identity.add_argument(
+        "--sha256",
+        required=True,
+        help="SHA-256 of the file content captured at prepare/judge time",
+    )
+    identity.add_argument(
+        "--output",
+        default=None,
+        help="Downloads root containing submissions.json",
+    )
+    identity.add_argument("--json", action="store_true", help="Machine-readable JSON")
 
     cap = sub.add_parser(
         "grade-cap",
@@ -336,7 +410,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "dump":
         dump_report(args.path, args.out)
     elif args.command == "grade":
-        _cmd_grade(args)
+        raise SystemExit(_cmd_grade(args))
     elif args.command == "schedule-parse":
         raise SystemExit(_cmd_schedule_parse(args))
     elif args.command == "lab-plan":
@@ -345,6 +419,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(_cmd_held_date(args))
     elif args.command == "grade-status":
         raise SystemExit(_cmd_grade_status(args))
+    elif args.command == "submission-identity":
+        raise SystemExit(_cmd_submission_identity(args))
     elif args.command == "grade-cap":
         raise SystemExit(_cmd_grade_cap(args))
     elif args.command == "submissions":
@@ -389,6 +465,8 @@ def _cmd_clean_graded(args: argparse.Namespace) -> int:
         output_dir=root,
         group_filter=args.group,
         lab_filter=args.lab,
+        exclude_ids=frozenset(args.exclude_id or ()),
+        protect_evaluate_runs=bool(args.protect_evaluate_runs),
         dry_run=args.dry_run,
     )
     if args.json:
@@ -431,11 +509,47 @@ def _cmd_refresh(args: argparse.Namespace) -> None:
     )
 
 
-def _cmd_grade(args: argparse.Namespace) -> None:
+def _cmd_grade(args: argparse.Namespace) -> int:
+    comment = _grade_comment_text(args)
+    if args.snapshot_comment and (
+        args.score is not None
+        or args.save is not None
+        or args.notify
+        or args.check_comment
+        or comment is not None
+    ):
+        raise SystemExit(
+            "--snapshot-comment cannot be combined with --score, --save, "
+            "--notify, --check-comment, --comment, or --comment-file"
+        )
+    if args.check_comment and (
+        args.score is not None
+        or args.save is not None
+        or args.notify
+        or args.snapshot_comment
+    ):
+        raise SystemExit(
+            "--check-comment cannot be combined with --score, --save, "
+            "--notify, or --snapshot-comment"
+        )
     settings = load_settings()
     root = Path(args.output) if args.output else settings.output_dir
     prep = prepare_grade(root, args.submission_id)
     print_prep(prep)
+    if args.snapshot_comment:
+        result = snapshot_submission_comments(
+            settings,
+            prep.submission,
+            output_dir=root,
+        )
+        print(f"moodle_comment_status: {result.status}")
+        if result.known_ids is not None:
+            print(f"moodle_comment_known_ids: {','.join(result.known_ids)}")
+        if result.author_userid:
+            print(f"moodle_comment_author_userid: {result.author_userid}")
+        if result.error:
+            print(f"moodle_comment_error: {result.error}")
+        return 0 if result.status == "ok" else 1
     if args.save is not None:
         payload = json.loads(Path(args.save).read_text(encoding="utf-8"))
         path = save_grade_result(
@@ -448,30 +562,83 @@ def _cmd_grade(args: argparse.Namespace) -> None:
         logger.info("Saved grade → {}", path)
     scored = False
     if args.score is not None:
-        stored = submit_assignment_grade(
+        result = submit_assignment_grade(
             settings,
             prep.submission,
             args.score,
             output_dir=root,
             notify_student=args.notify,
         )
-        print(f"moodle_grade: {stored}")
-        scored = True
-    comment = _grade_comment_text(args)
+        print(f"moodle_grade_status: {result.status}")
+        print(f"moodle_grade_posted: {result.posted}")
+        if result.value is not None:
+            print(f"moodle_grade: {result.value}")
+        if result.error:
+            print(f"moodle_grade_error: {result.error}")
+        if result.status == "ok":
+            scored = True
+        else:
+            # Structured uncertain output already printed; nonzero for callers.
+            return 2
+    if args.check_comment and comment is None:
+        raise SystemExit("--check-comment requires --comment or --comment-file")
     if comment is not None:
-        posted = post_submission_comment(
-            settings,
-            prep.submission,
-            comment,
-            output_dir=root,
-        )
-        print(f"moodle_comment_id: {posted['id']}")
+        if args.check_comment:
+            known_ids = _parse_known_comment_ids(args.known_comment_ids)
+            author = (args.comment_author_userid or "").strip()
+            if args.known_comment_ids is None or not author:
+                raise SystemExit(
+                    "--check-comment requires --known-comment-ids and "
+                    "--comment-author-userid from the uncertain POST receipt"
+                )
+            result = find_submission_comment(
+                settings,
+                prep.submission,
+                comment,
+                output_dir=root,
+                known_ids=known_ids,
+                author_userid=author,
+            )
+        else:
+            result = post_submission_comment(
+                settings,
+                prep.submission,
+                comment,
+                output_dir=root,
+            )
+        print(f"moodle_comment_status: {result.status}")
+        print(f"moodle_comment_posted: {result.posted}")
+        if result.id is not None:
+            print(f"moodle_comment_id: {result.id}")
+        if result.known_ids is not None:
+            print(f"moodle_comment_known_ids: {','.join(result.known_ids)}")
+        if result.author_userid:
+            print(f"moodle_comment_author_userid: {result.author_userid}")
+        if result.error:
+            print(f"moodle_comment_error: {result.error}")
+        if result.status == "uncertain":
+            return 2
+        if result.status == "fail":
+            # Pre-POST snapshot (or other non-ambiguous) failure — retry post.
+            return 1
+        if args.check_comment and result.status == "missing":
+            return 1
     if (
         scored
         and not args.keep_local
         and purge_local_submission(root, args.submission_id)
     ):
         print(f"local_purged: {args.submission_id}")
+    return 0
+
+
+def _parse_known_comment_ids(raw: str | None) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    text = raw.strip()
+    if not text:
+        return ()
+    return tuple(part.strip() for part in text.split(",") if part.strip())
 
 
 def _grade_comment_text(args: argparse.Namespace) -> str | None:
@@ -537,8 +704,62 @@ def _cmd_grade_status(args: argparse.Namespace) -> int:
         print(f"needs_grading: {str(status.needs_grading).lower()}")
         print(f"resubmitted:   {str(status.resubmitted).lower()}")
         print(f"grade:         {status.grade if status.grade is not None else ''}")
+        print(
+            "live_moodle_file_ids: "
+            + (
+                ",".join(status.live_moodle_file_ids)
+                if status.live_moodle_file_ids
+                else ""
+            )
+        )
     # Exit 0 always for interactive use; scripts should read needs_grading
     return 0
+
+
+def _cmd_submission_identity(args: argparse.Namespace) -> int:
+    settings = load_settings()
+    root = Path(args.output) if args.output else settings.output_dir
+    rec = get_submission(root, args.submission_id)
+    if rec is None:
+        logger.error("Unknown submission id: {}", args.submission_id)
+        return 1
+    result = verify_submission_identity(
+        settings,
+        rec,
+        expected_sha256=args.sha256,
+        output_dir=root,
+    )
+    if args.json:
+        print(
+            json.dumps(
+                submission_identity_as_dict(result), ensure_ascii=False, indent=2
+            )
+        )
+    else:
+        print(f"submission_id: {args.submission_id}")
+        print(f"verdict:       {result.verdict}")
+        print(f"matched:       {str(result.matched).lower()}")
+        print(f"expected_sha256: {result.expected_sha256}")
+        print(
+            "live_sha256s:  "
+            + (",".join(result.live_sha256s) if result.live_sha256s else "")
+        )
+        print(
+            "live_moodle_file_ids: "
+            + (
+                ",".join(result.live_moodle_file_ids)
+                if result.live_moodle_file_ids
+                else ""
+            )
+        )
+        print(f"source:        {result.source}")
+        if result.error:
+            print(f"error:         {result.error}")
+    if result.verdict == "matched":
+        return 0
+    if result.verdict == "mismatch":
+        return 1
+    return 2
 
 
 def _cmd_grade_cap(args: argparse.Namespace) -> int:
