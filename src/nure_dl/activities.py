@@ -13,6 +13,8 @@ from nure_dl.course import _LAB_SECTION_RE, parse_course_fullname
 from nure_dl.schedule import (
     ParsedSchedule,
     ScheduledLab,
+    _group_matches,
+    _norm_group,
     lab_number_from_title,
     scheduled_labs,
 )
@@ -53,66 +55,216 @@ def plan_activities(
     plan = []
     seen_groups = set()
     for lab in labs:
-        if lab.last_pair != lab.first_pair + 1:
+        if lab.last_pair not in {lab.first_pair, lab.first_pair + 1}:
             raise SystemExit(
-                f"Expected two consecutive slots for {lab.subject} {', '.join(lab.groups)}."
+                f"Expected one slot or two consecutive slots for "
+                f"{lab.subject} {', '.join(lab.groups)} "
+                f"(pairs {lab.first_pair}-{lab.last_pair})."
             )
-        if len(lab.groups) != 1 or (lab.subject, lab.groups[0]) in seen_groups:
+        if not lab.groups:
             raise SystemExit(
-                "Activity creation needs one scheduled lab per group per day."
+                f"Scheduled lab {lab.subject} on {lab.date} has no groups."
             )
-        group = lab.groups[0]
-        seen_groups.add((lab.subject, group))
-        number = len(
-            {
-                entry.date
-                for entry in schedule.entries
-                if entry.kind == "Лб"
-                and entry.subject == lab.subject
-                and group in entry.groups
-                and entry.date <= lab.date
-            }
-        )
-        name = f"Лабораторна робота {number}"
-        targets = []
-        for course_id, (course_name, sections) in courses.items():
-            if not _matches_subject(course_name, lab.subject, schedule.subjects):
-                continue
-            for section in sections:
-                match = _LAB_SECTION_RE.fullmatch(
-                    section.get("title") or section.get("name") or ""
+        for group in lab.groups:
+            if (lab.subject, group) in seen_groups:
+                raise SystemExit(
+                    "Activity creation needs one scheduled lab per group per day."
                 )
-                if match and match[1].strip().casefold() == group.casefold():
-                    targets.append((course_id, section))
-        if len(targets) != 1:
-            raise SystemExit(
-                f"Expected one Moodle lab section for {lab.subject} {group}, found {len(targets)}."
+            seen_groups.add((lab.subject, group))
+            targets = _lab_section_targets(
+                courses, lab.subject, group, schedule.subjects
             )
-        course_id, section = targets[0]
-        attendance = [
-            module
-            for course_section in courses[course_id][1]
-            for module in course_section["modules"]
-            if module.get("module") == "attendance"
-        ]
-        if len(attendance) != 1:
-            raise SystemExit(
-                f"Expected one Attendance activity for course {course_id}."
+            if len(targets) != 1:
+                raise SystemExit(
+                    f"Expected one Moodle lab section for {lab.subject} {group}, "
+                    f"found {len(targets)}."
+                )
+            course_id, section = targets[0]
+            attendance = [
+                module
+                for course_section in courses[course_id][1]
+                for module in course_section["modules"]
+                if module.get("module") == "attendance"
+            ]
+            if len(attendance) != 1:
+                raise SystemExit(
+                    f"Expected one Attendance activity for course {course_id}."
+                )
+            attendance_id = str(attendance[0]["id"])
+            number = _lab_number_for_plan(client, section, attendance_id, lab, group)
+            name = f"Лабораторна робота {number}"
+            plan.append(
+                LabActivities(
+                    lab,
+                    group,
+                    name,
+                    course_id,
+                    int(section["number"]),
+                    attendance_id,
+                    _assignment_exists(section, name),
+                    _attendance_exists(client, attendance_id, lab, group, name),
+                )
             )
-        attendance_id = str(attendance[0]["id"])
-        plan.append(
-            LabActivities(
-                lab,
-                group,
-                name,
-                course_id,
-                int(section["number"]),
-                attendance_id,
-                _assignment_exists(section, name),
-                _attendance_exists(client, attendance_id, lab, group, name),
-            )
-        )
     return plan
+
+
+def _lab_section_targets(
+    courses: dict[int, tuple[str, list[dict]]],
+    subject: str,
+    group: str,
+    subjects: dict[str, str],
+) -> list[tuple[int, dict]]:
+    scored: list[tuple[int, int, dict]] = []
+    for course_id, (course_name, sections) in courses.items():
+        if not _matches_subject(course_name, subject, subjects):
+            continue
+        labeled: list[tuple[int, dict]] = []
+        bare: list[dict] = []
+        for section in sections:
+            title = " ".join(
+                (section.get("title") or section.get("name") or "").split()
+            )
+            match = _LAB_SECTION_RE.fullmatch(title)
+            if match:
+                score = _section_group_score(match[1].strip(), group)
+                if score:
+                    labeled.append((score, section))
+            elif re.fullmatch(r"Лабораторні роботи", title, re.IGNORECASE):
+                bare.append(section)
+        if labeled:
+            best = max(score for score, _ in labeled)
+            scored.extend(
+                (best, course_id, section)
+                for score, section in labeled
+                if score == best
+            )
+        elif len(bare) == 1 and not any(
+            _LAB_SECTION_RE.fullmatch(
+                " ".join((section.get("title") or section.get("name") or "").split())
+            )
+            for section in sections
+        ):
+            # Course-wide lab folder (e.g. ПМН) with no per-group sections.
+            scored.append((1, course_id, bare[0]))
+    if not scored:
+        return []
+    best = max(score for score, _, _ in scored)
+    return [
+        (course_id, section) for score, course_id, section in scored if score == best
+    ]
+
+
+def _section_group_score(section_group: str, group: str) -> int:
+    """Rank how well a Moodle section label matches a timetable group.
+
+    Exact / normalized label beats fuzzy/tail matches so ``КІУКІ-24-2`` does not
+    tie with a multi-group ``КІУКІу-24-1, КІУКІу-24-2`` heading.
+    """
+    labels = [part.strip() for part in re.split(r"[,;]", section_group) if part.strip()]
+    if not labels:
+        labels = [section_group]
+    best = 0
+    for label in labels:
+        if label.casefold() == group.casefold():
+            best = max(best, 3)
+        elif _norm_group(label) == _norm_group(group):
+            best = max(best, 2)
+        elif _group_matches([label], group) or _group_matches([group], label):
+            best = max(best, 1)
+    return best
+
+
+def _lab_number_for_plan(
+    client: MoodleClient,
+    section: dict,
+    attendance_id: str,
+    lab: ScheduledLab,
+    group: str,
+) -> int:
+    existing = _attendance_lab_on_day(client, attendance_id, lab, group)
+    if existing is not None:
+        return existing
+    assign_nums = {
+        number
+        for module in section["modules"]
+        if module.get("module") == "assign"
+        and (title := (module.get("name") or "").strip())
+        and re.match(r"^(?:лабораторн|лр|лб)", title, re.IGNORECASE)
+        and (number := lab_number_from_title(title)) is not None
+    }
+    att_nums = _attendance_lab_numbers(client, attendance_id, group)
+    max_assign = max(assign_nums) if assign_nums else 0
+    max_att = max(att_nums) if att_nums else 0
+    if max_assign > max_att:
+        return max_assign
+    return max(max_assign, max_att) + 1
+
+
+def _attendance_lab_on_day(
+    client: MoodleClient, attendance_id: str, lab: ScheduledLab, group: str
+) -> int | None:
+    html = client.get_text(
+        f"/mod/attendance/manage.php?id={attendance_id}&view=5&lang=en"
+    )
+    soup = BeautifulSoup(html, "lxml")
+    table = soup.select_one("table.generaltable")
+    if table is None:
+        return None
+    day_label = date.fromisoformat(lab.date).strftime("%a %d %b %Y").replace(" 0", " ")
+    for row in table.select("tbody tr"):
+        cells = row.select("td.cell")
+        if len(cells) < 5:
+            continue
+        session_day, hours, audience, description = (
+            cell.get_text(" ", strip=True) for cell in cells[1:5]
+        )
+        if session_day.replace("Sept", "Sep").replace(" 0", " ") != day_label:
+            continue
+        if audience != f"Group: {group}":
+            continue
+        if not re.match(r"^(?:лабораторн|лр|лб)", description, re.IGNORECASE):
+            continue
+        try:
+            window = tuple(
+                datetime.strptime(
+                    value.strip().replace(" ", ""),
+                    "%I:%M%p" if ":" in value else "%I%p",
+                ).strftime("%H:%M")
+                for value in hours.split("-")
+            )
+        except ValueError:
+            continue
+        if window != (lab.starts_at, lab.ends_at):
+            continue
+        return lab_number_from_title(description)
+    return None
+
+
+def _attendance_lab_numbers(
+    client: MoodleClient, attendance_id: str, group: str
+) -> set[int]:
+    html = client.get_text(
+        f"/mod/attendance/manage.php?id={attendance_id}&view=5&lang=en"
+    )
+    soup = BeautifulSoup(html, "lxml")
+    table = soup.select_one("table.generaltable")
+    if table is None:
+        return set()
+    nums: set[int] = set()
+    for row in table.select("tbody tr"):
+        cells = row.select("td.cell")
+        if len(cells) < 5:
+            continue
+        audience = cells[3].get_text(" ", strip=True)
+        description = cells[4].get_text(" ", strip=True)
+        if audience not in {f"Group: {group}", "All students"}:
+            continue
+        if not re.match(r"^(?:лабораторн|лр|лб)", description, re.IGNORECASE):
+            continue
+        number = lab_number_from_title(description)
+        if number is not None:
+            nums.add(number)
+    return nums
 
 
 def _matches_subject(course_name: str, subject: str, subjects: dict[str, str]) -> bool:

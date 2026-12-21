@@ -22,9 +22,23 @@ from nure_dl.settings import Settings
 _UNSAFE = re.compile(r'[<>"/\\|?*\x00-\x1f]+')
 
 
-def safe_name(value: str, fallback: str = "item") -> str:
+def safe_name(value: str, fallback: str = "item", *, max_len: int = 120) -> str:
     cleaned = _UNSAFE.sub("_", value).strip(" .")
     cleaned = re.sub(r"\s+", " ", cleaned)
+    return cleaned[:max_len] or fallback
+
+
+def safe_filename(value: str, fallback: str = "submission.bin") -> str:
+    """Sanitize a download basename, keeping a short alphanumeric extension."""
+    cleaned = _UNSAFE.sub("_", value).strip(" .")
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    if not cleaned:
+        return fallback
+    suffix = Path(cleaned).suffix
+    if suffix and len(suffix) <= 10 and re.fullmatch(r"\.[A-Za-z0-9]+", suffix):
+        stem = cleaned[: -len(suffix)]
+        budget = max(1, 120 - len(suffix))
+        return f"{stem[:budget]}{suffix}"
     return cleaned[:120] or fallback
 
 
@@ -225,5 +239,5 @@ def _destination(root: Path, lab: LabAssignment, item: SubmissionFile) -> Path:
         / safe_name(lab.group, "group")
         / safe_name(lab.title, f"assign-{lab.assign_id}")
         / student
-        / safe_name(item.filename, "submission.bin")
+        / safe_filename(item.filename, "submission.bin")
     )

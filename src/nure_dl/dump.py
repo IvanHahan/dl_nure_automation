@@ -1,8 +1,11 @@
-"""Dump a PDF/DOCX to plain text + image files for the agent to Read."""
+"""Dump a PDF/DOCX/DOC to plain text + image files for the agent to Read."""
 
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 import pymupdf
@@ -28,6 +31,8 @@ def dump_report(path: Path, out_dir: Path) -> Path:
     suffix = path.suffix.lower()
     if suffix == ".docx":
         _dump_docx(path, dest, images)
+    elif suffix == ".doc":
+        _dump_doc(path, dest, images)
     elif suffix == ".pdf":
         _dump_pdf(path, dest, images)
     else:
@@ -38,6 +43,68 @@ def dump_report(path: Path, out_dir: Path) -> Path:
 
 def _safe(value: str) -> str:
     return _UNSAFE.sub("_", value).strip(" .")[:120] or "report"
+
+
+def _dump_doc(path: Path, dest: Path, images: Path) -> None:
+    """Convert legacy ``.doc`` via macOS ``textutil``, then dump as DOCX.
+
+    ``textutil`` often drops embedded pictures, so also carve PNG/JPEG blobs
+    from the OLE compound file into ``images/``.
+    """
+    textutil = shutil.which("textutil")
+    if textutil is None:
+        raise ValueError(
+            "unsupported type: .doc (install macOS textutil or convert to .docx/.pdf)"
+        )
+    with tempfile.TemporaryDirectory(prefix="nure-doc-") as tmp:
+        converted = Path(tmp) / "converted.docx"
+        result = subprocess.run(
+            [textutil, "-convert", "docx", "-output", str(converted), str(path)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0 or not converted.is_file():
+            detail = (result.stderr or result.stdout or "").strip()
+            raise ValueError(
+                "failed to convert .doc via textutil"
+                + (f": {detail}" if detail else "")
+            )
+        _dump_docx(converted, dest, images)
+    _extract_ole_bitmaps(path, images)
+
+
+def _extract_ole_bitmaps(path: Path, images: Path) -> None:
+    """Best-effort carve of PNG/JPEG payloads embedded in a ``.doc`` OLE file."""
+    data = path.read_bytes()
+    existing = sorted(images.glob("img-*"))
+    n = len(existing)
+    for sig, end_marker, ext in (
+        (b"\x89PNG\r\n\x1a\n", b"IEND", ".png"),
+        (b"\xff\xd8\xff", b"\xff\xd9", ".jpg"),
+    ):
+        start = 0
+        while True:
+            i = data.find(sig, start)
+            if i < 0:
+                break
+            if ext == ".png":
+                end = data.find(end_marker, i)
+                if end < 0:
+                    break
+                end += 8  # IEND + CRC
+            else:
+                end = data.find(end_marker, i + 3)
+                if end < 0:
+                    break
+                end += 2
+            chunk = data[i:end]
+            if len(chunk) < 64:
+                start = i + 1
+                continue
+            n += 1
+            (images / f"img-{n:02d}{ext}").write_bytes(chunk)
+            start = end
 
 
 def _dump_docx(path: Path, dest: Path, images: Path) -> None:
