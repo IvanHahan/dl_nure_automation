@@ -13,7 +13,6 @@ from nure_dl.course import _LAB_SECTION_RE, parse_course_fullname
 from nure_dl.schedule import (
     ParsedSchedule,
     ScheduledLab,
-    _group_matches,
     _norm_group,
     lab_number_from_title,
     scheduled_labs,
@@ -54,6 +53,7 @@ def plan_activities(
 
     plan = []
     seen_groups = set()
+    attendance_pages: dict[str, BeautifulSoup] = {}
     for lab in labs:
         if lab.last_pair not in {lab.first_pair, lab.first_pair + 1}:
             raise SystemExit(
@@ -91,7 +91,11 @@ def plan_activities(
                     f"Expected one Attendance activity for course {course_id}."
                 )
             attendance_id = str(attendance[0]["id"])
-            number = _lab_number_for_plan(client, section, attendance_id, lab, group)
+            soup = attendance_pages.get(attendance_id)
+            if soup is None:
+                soup = _attendance_manage_soup(client, attendance_id)
+                attendance_pages[attendance_id] = soup
+            number = _lab_number_for_plan(soup, schedule, lab, group)
             name = f"Лабораторна робота {number}"
             plan.append(
                 LabActivities(
@@ -102,7 +106,7 @@ def plan_activities(
                     int(section["number"]),
                     attendance_id,
                     _assignment_exists(section, name),
-                    _attendance_exists(client, attendance_id, lab, group, name),
+                    _attendance_exists(soup, attendance_id, lab, group, name),
                 )
             )
     return plan
@@ -157,8 +161,8 @@ def _lab_section_targets(
 def _section_group_score(section_group: str, group: str) -> int:
     """Rank how well a Moodle section label matches a timetable group.
 
-    Exact / normalized label beats fuzzy/tail matches so ``КІУКІ-24-2`` does not
-    tie with a multi-group ``КІУКІу-24-1, КІУКІу-24-2`` heading.
+    Only exact or normalized labels count. A shared ``NN-N`` ending is not
+    enough, so ``КІУКІ-24-2`` does not match ``ПЗПІ-24-2``.
     """
     labels = [part.strip() for part in re.split(r"[,;]", section_group) if part.strip()]
     if not labels:
@@ -169,55 +173,65 @@ def _section_group_score(section_group: str, group: str) -> int:
             best = max(best, 3)
         elif _norm_group(label) == _norm_group(group):
             best = max(best, 2)
-        elif _group_matches([label], group) or _group_matches([group], label):
-            best = max(best, 1)
     return best
 
 
 def _lab_number_for_plan(
-    client: MoodleClient,
-    section: dict,
-    attendance_id: str,
+    soup: BeautifulSoup,
+    schedule: ParsedSchedule,
     lab: ScheduledLab,
     group: str,
 ) -> int:
-    existing = _attendance_lab_on_day(client, attendance_id, lab, group)
+    existing = _attendance_lab_on_day(soup, lab, group)
     if existing is not None:
         return existing
-    assign_nums = {
-        number
-        for module in section["modules"]
-        if module.get("module") == "assign"
-        and (title := (module.get("name") or "").strip())
-        and re.match(r"^(?:лабораторн|лр|лб)", title, re.IGNORECASE)
-        and (number := lab_number_from_title(title)) is not None
-    }
-    att_nums = _attendance_lab_numbers(client, attendance_id, group)
-    max_assign = max(assign_nums) if assign_nums else 0
-    max_att = max(att_nums) if att_nums else 0
-    if max_assign > max_att:
-        return max_assign
-    return max(max_assign, max_att) + 1
+    att_nums = _attendance_lab_numbers(soup, group)
+    if att_nums:
+        return max(att_nums) + 1
+    return _schedule_lab_number(schedule, lab, group)
 
 
-def _attendance_lab_on_day(
-    client: MoodleClient, attendance_id: str, lab: ScheduledLab, group: str
-) -> int | None:
+def _schedule_lab_number(
+    schedule: ParsedSchedule, lab: ScheduledLab, group: str
+) -> int:
+    number = len(
+        {
+            entry.date
+            for entry in schedule.entries
+            if entry.kind == "Лб"
+            and entry.subject == lab.subject
+            and group in entry.groups
+            and entry.date <= lab.date
+        }
+    )
+    return number or 1
+
+
+def _attendance_manage_soup(client: MoodleClient, attendance_id: str) -> BeautifulSoup:
     html = client.get_text(
         f"/mod/attendance/manage.php?id={attendance_id}&view=5&lang=en"
     )
-    soup = BeautifulSoup(html, "lxml")
+    return BeautifulSoup(html, "lxml")
+
+
+def _attendance_rows(soup: BeautifulSoup) -> list[tuple[str, str, str, str]]:
     table = soup.select_one("table.generaltable")
     if table is None:
-        return None
-    day_label = date.fromisoformat(lab.date).strftime("%a %d %b %Y").replace(" 0", " ")
+        return []
+    rows: list[tuple[str, str, str, str]] = []
     for row in table.select("tbody tr"):
         cells = row.select("td.cell")
         if len(cells) < 5:
             continue
-        session_day, hours, audience, description = (
-            cell.get_text(" ", strip=True) for cell in cells[1:5]
-        )
+        rows.append(tuple(cell.get_text(" ", strip=True) for cell in cells[1:5]))
+    return rows
+
+
+def _attendance_lab_on_day(
+    soup: BeautifulSoup, lab: ScheduledLab, group: str
+) -> int | None:
+    day_label = date.fromisoformat(lab.date).strftime("%a %d %b %Y").replace(" 0", " ")
+    for session_day, hours, audience, description in _attendance_rows(soup):
         if session_day.replace("Sept", "Sep").replace(" 0", " ") != day_label:
             continue
         if audience != f"Group: {group}":
@@ -240,23 +254,9 @@ def _attendance_lab_on_day(
     return None
 
 
-def _attendance_lab_numbers(
-    client: MoodleClient, attendance_id: str, group: str
-) -> set[int]:
-    html = client.get_text(
-        f"/mod/attendance/manage.php?id={attendance_id}&view=5&lang=en"
-    )
-    soup = BeautifulSoup(html, "lxml")
-    table = soup.select_one("table.generaltable")
-    if table is None:
-        return set()
+def _attendance_lab_numbers(soup: BeautifulSoup, group: str) -> set[int]:
     nums: set[int] = set()
-    for row in table.select("tbody tr"):
-        cells = row.select("td.cell")
-        if len(cells) < 5:
-            continue
-        audience = cells[3].get_text(" ", strip=True)
-        description = cells[4].get_text(" ", strip=True)
+    for _session_day, _hours, audience, description in _attendance_rows(soup):
         if audience not in {f"Group: {group}", "All students"}:
             continue
         if not re.match(r"^(?:лабораторн|лр|лб)", description, re.IGNORECASE):
@@ -291,12 +291,12 @@ def _assignment_exists(section: dict, name: str) -> bool:
 
 
 def _attendance_exists(
-    client: MoodleClient, attendance_id: str, lab: ScheduledLab, group: str, name: str
+    soup: BeautifulSoup,
+    attendance_id: str,
+    lab: ScheduledLab,
+    group: str,
+    name: str,
 ) -> bool:
-    html = client.get_text(
-        f"/mod/attendance/manage.php?id={attendance_id}&view=5&lang=en"
-    )
-    soup = BeautifulSoup(html, "lxml")
     table = soup.select_one("table.generaltable")
     if table is None and not soup.select_one(
         'a[href*="sessions.php"][href*="action=1"]'
@@ -305,13 +305,7 @@ def _attendance_exists(
     if table is None:
         return False
     day_label = date.fromisoformat(lab.date).strftime("%a %d %b %Y").replace(" 0", " ")
-    for row in table.select("tbody tr"):
-        cells = row.select("td.cell")
-        if len(cells) < 5:
-            continue
-        session_day, hours, audience, description = (
-            cell.get_text(" ", strip=True) for cell in cells[1:5]
-        )
+    for session_day, hours, audience, description in _attendance_rows(soup):
         if session_day.replace("Sept", "Sep").replace(" 0", " ") != day_label:
             continue
         if audience != f"Group: {group}":
@@ -365,11 +359,28 @@ def _load_form(
 
 
 def apply_activities(client: MoodleClient, plan: list[LabActivities]) -> None:
+    created_assignments: set[tuple[int, int, str]] = set()
     for target in plan:
         if not target.attendance_exists:
             _create_attendance(client, target)
-        if not target.assignment_exists:
-            _create_assignment(client, target)
+        key = (target.course_id, target.section_number, target.name)
+        if key in created_assignments:
+            continue
+        if target.assignment_exists or _live_assignment_exists(client, target):
+            created_assignments.add(key)
+            continue
+        _create_assignment(client, target)
+        created_assignments.add(key)
+
+
+def _live_assignment_exists(client: MoodleClient, target: LabActivities) -> bool:
+    html = client.get_text(f"/course/view.php?id={target.course_id}")
+    sections = client.get_course_sections(target.course_id, html)
+    return any(
+        int(section["number"]) == target.section_number
+        and _assignment_exists(section, target.name)
+        for section in sections
+    )
 
 
 def _create_attendance(client: MoodleClient, target: LabActivities) -> None:
@@ -404,8 +415,9 @@ def _create_attendance(client: MoodleClient, target: LabActivities) -> None:
     client.post_form(
         "/mod/attendance/sessions.php", data, referer=client.base_url + path
     )
+    soup = _attendance_manage_soup(client, target.attendance_id)
     if not _attendance_exists(
-        client, target.attendance_id, target.lab, target.group, target.name
+        soup, target.attendance_id, target.lab, target.group, target.name
     ):
         raise SystemExit(
             f"Moodle did not confirm attendance creation for {target.group}."
@@ -437,13 +449,7 @@ def _create_assignment(client: MoodleClient, target: LabActivities) -> None:
     for field in ("duedate", "cutoffdate", "gradingduedate"):
         data.pop(f"{field}[enabled]", None)
     client.post_form("/course/modedit.php", data, referer=client.base_url + path)
-    html = client.get_text(f"/course/view.php?id={target.course_id}")
-    sections = client.get_course_sections(target.course_id, html)
-    if not any(
-        int(section["number"]) == target.section_number
-        and _assignment_exists(section, target.name)
-        for section in sections
-    ):
+    if not _live_assignment_exists(client, target):
         raise SystemExit(
             f"Moodle did not confirm assignment creation for {target.group}."
         )
