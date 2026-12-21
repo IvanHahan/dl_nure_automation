@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -20,12 +21,38 @@ from nure_dl.settings import Settings
 
 # Allow ":" so Moodle shortnames stay readable; still block path separators.
 _UNSAFE = re.compile(r'[<>"/\\|?*\x00-\x1f]+')
+_MAX_NAME = 120
+_HASH_LEN = 8
 
 
 def safe_name(value: str, fallback: str = "item") -> str:
     cleaned = _UNSAFE.sub("_", value).strip(" .")
     cleaned = re.sub(r"\s+", " ", cleaned)
-    return cleaned[:120] or fallback
+    return cleaned[:_MAX_NAME].rstrip(" .") or fallback
+
+
+def safe_filename(value: str, fallback: str = "submission.bin") -> str:
+    """Sanitize a download basename, keeping a short alphanumeric extension."""
+    cleaned = _UNSAFE.sub("_", value).strip(" .")
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    if not cleaned:
+        return fallback
+    suffix = Path(cleaned).suffix
+    if suffix and len(suffix) <= 10 and re.fullmatch(r"\.[A-Za-z0-9]+", suffix):
+        stem = (
+            cleaned[: -len(suffix)].rstrip(" .") or Path(fallback).stem or "submission"
+        )
+        return _fit_filename(stem, suffix, cleaned)
+    return _fit_filename(cleaned, "", cleaned) or fallback
+
+
+def _fit_filename(stem: str, suffix: str, original: str) -> str:
+    if len(stem) + len(suffix) <= _MAX_NAME:
+        return f"{stem}{suffix}"
+    digest = hashlib.sha1(original.encode("utf-8")).hexdigest()[:_HASH_LEN]
+    budget = max(1, _MAX_NAME - len(suffix) - 1 - _HASH_LEN)
+    shortened = stem[:budget].rstrip(" .") or "file"
+    return f"{shortened}-{digest}{suffix}"
 
 
 def list_labs(
@@ -225,5 +252,5 @@ def _destination(root: Path, lab: LabAssignment, item: SubmissionFile) -> Path:
         / safe_name(lab.group, "group")
         / safe_name(lab.title, f"assign-{lab.assign_id}")
         / student
-        / safe_name(item.filename, "submission.bin")
+        / safe_filename(item.filename, "submission.bin")
     )
