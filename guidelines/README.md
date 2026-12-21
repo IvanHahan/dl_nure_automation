@@ -4,7 +4,7 @@ Grouped by subject. `/evaluate` (via `workflows/evaluate/`) picks the subject fo
 
 | Folder | Subject |
 |--------|---------|
-| [`pmn/`](pmn/labs/lab-1/guidelines.md) | Прикладне машинне навчання |
+| [`pmn/`](pmn/README.md) | Прикладне машинне навчання |
 | `tpks/` | Технології проектування комп'ютерних систем |
 
 Layout per lab: `guidelines/<subject>/labs/lab-N/guidelines.md`. Session dates live in gitignored `held/<group>.json` (from `held-date` / `local/schedule/`).
