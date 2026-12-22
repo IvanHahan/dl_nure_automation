@@ -20,6 +20,7 @@ Learned on the first run (2026-12-22). Check here before calling a connector.
 - Find a student's files: `search_files` with `'<folderId>' in ancestors`.
 - **Limits:**
   - The connector cannot edit the content of existing files (`update_file` = metadata only). `.docx` in Drive cannot be edited by the Docs connector either (it reads native Google Docs only). → Edits to the defence schedule etc. are done by me in the browser.
+  - Uploads (`create_file`) take inline base64 only — file references are refused. Fine for small files I generate (strip python-docx templates to ~6 KB; .docx converts to a Google Doc for in-browser review). Student files of a few MB (ПЗ .docx/PDF, similarity report) are too big → stage them with official names in `local/supervise/<year>/<student>/upload-drive/`, open Finder + the Drive folder, and I drag them in.
   - It can create new files and add to folders where `canAddChildren=true` (student folders).
   - `read_file_content` returns only the first 80 pages of a PDF — use `download_file_content` for full theses.
 
