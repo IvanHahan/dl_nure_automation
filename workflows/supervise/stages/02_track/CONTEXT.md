@@ -14,6 +14,10 @@ Do NOT load: other students' pages or files.
 
 1. Pull new messages in the student's threads (`label:"КвР/<year>/<level>/<Surname>" newer_than:…`). Label any new unlabeled thread from the student.
 2. Attachments → download into `local/supervise/<year>/<slug>/incoming/<YYYY-MM-DD>/`. Check the official file name against `regulations.md`; if wrong, note it (don't rename silently — the student must deliver the right name).
+   Then check content, not just names:
+   - **Declaration actually signed?** A Word-exported PDF with an empty «(підпис)» line and no embedded image or `/ByteRange` (КЕП) is unsigned — ask again; it blocks the АД check.
+   - **ПЗ PDF:** text-searchable (text extracts), page list matches МВ §5.1 order, topic matches the order (наказ), відомість is the last appendix.
+   - **АД-check file:** per §5.12 the checker gets the text *without* title pages, references and appendices — students' "без додатків" versions usually still include the title/завдання pages.
 3. Upload to the Drive folder only files that are final (ПЗ, декларація, signed PDF). Drafts stay local.
 4. Draft review (when asked): read the thesis against МВ structure (§5), formatting (§6) and the assignment; write feedback to `local/.../feedback-<date>.md`; offer a reply email.
 5. Update Notion: tick checklist items, set `Етап`, rewrite `Наступний крок`, add a журнал line (date, what, link to thread).
