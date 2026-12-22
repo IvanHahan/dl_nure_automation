@@ -44,3 +44,16 @@ Also needed, not in the folder: presentation (≤15 min, §8.4), завданн�
 
 - **Is «Відомість кваліфікаційної роботи» a separate file?** No. It is the last appendix of the ПЗ, one page, after the graphics appendix (§5.1 table; form in Додаток Г; signing order in §5.12: student, then supervisor, then the АД checker with the % originality, then normocontrol). It is mandatory and it is not one of the §8.6.11 upload files.
 - **Which thesis versions are needed, and what's in each?** (1) .docx with the full text (МВ §8.6.11). (2) PDF for the АД check: the **full** text, title page to the last appendix, searchable, named `Рік_М_АПОТ_Група_Прізвище_І_Б.pdf`. (3) PDF signed with КЕП in PAdES after approval: also full. Source: the university «Рекомендації перевірки АД КвР» (Nov 2026). Note: МВ §5.12 says to send the АД check without title pages/references/appendices; the university document is newer and wins.
+
+## AI use (розпорядження №114Р від 22.12.2026)
+
+- The AI-detection tool in StrikePlagiarism is **optional**; the graduating department decides when to use it (p. 5).
+- The expert compares the thesis with the assignment, the declaration and **the author's statement on AI use** (p. 2).
+- If fragments suggest the author's AI statement is missing or insufficient, the expert lists them in the expert opinion and sends the thesis for a re-check with the tool (p. 3).
+- The AI indicator is **auxiliary only**; it can't be the sole basis for a negative decision (p. 4).
+
+So every declaration should carry a concrete AI-use paragraph. Model text (from a colleague; the student must adapt it to what they actually did, never copy blindly):
+
+> В процесі підготовки кваліфікаційної роботи як допоміжний інструмент використовувалася генеративна мовна модель [назва, версія]. Її застосовано з метою пошуку та попередньої систематизації [чого саме]. Отриману інформацію автором перевірено за першоджерелами, критично проаналізовано і враховано при самостійному проєктуванні [методу, програмного коду, моделі тощо]. Також генеративна мовна модель використовувалась для редагування стилістики, орфографії та оформлення тексту пояснювальної записки.
+
+Ask for this paragraph in the kickoff email, before the declaration is signed, so it isn't re-signed later.
