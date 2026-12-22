@@ -37,6 +37,7 @@ Also needed, not in the folder: presentation (≤15 min, §8.4), завданн�
 ## What I write
 
 - **Відгук** (§8.2): characterise the student's work; must state the АД check passed with no violations; end with: independence, fit to the programme, admission to EK, award of «магістр з комп'ютерної інженерії, спеціалізовані комп'ютерні системи». **No grade.**
+- **Format & signing of my documents:** the folder takes PDFs only (§8.6.11: 7–8 PDFs + the ПЗ .docx). My висновок and відгук need my handwritten-style signature (facsimile, §8.6.1) — no КЕП. КЕП is required only from the student (ПЗ in PAdES after admission; declaration on paper or with КЕП). Flow: generate .docx → render PDF locally (`_tools/docx2pdf.py`, TNR 14, official margins) → I sign the PDF in Preview → upload via rclone. Don't upload .docx drafts to Drive.
 - **Експертний висновок** (Додаток К): based on the similarity report. Positive wording: «У тексті пояснювальної записки КвР відсутні ознаки порушення академічної доброчесності, зокрема, академічний плагіат, самоплагіат, фабрикація чи фальсифікація даних».
 - Examples: my past ones on NURE Drive (`Експертн_висновок_*`, `Відгук_*`; one editable `.docx` висновок — path in `local/supervise/ids.md`), plus colleagues' current-year files in sibling student folders (read for format only).
 
