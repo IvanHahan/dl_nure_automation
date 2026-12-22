@@ -18,14 +18,27 @@ Learned on the first run (2026-12-22). Check here before calling a connector.
 - Useful files in the masters folder: guidelines `2026_МВ_магистр_СКС-2026.docx`,
   АД guidance `+03_11_Рекомендації_перевірки АД_КвР.pdf`, defence schedule `Графік захистів магістрів <group>.docx`.
 - Find a student's files: `search_files` with `'<folderId>' in ancestors`.
-- **Limits:**
-  - The connector cannot edit the content of existing files (`update_file` = metadata only). `.docx` in Drive cannot be edited by the Docs connector either (it reads native Google Docs only). → Edits to the defence schedule etc. are done by me in the browser.
-  - Uploads (`create_file`) take inline base64 only — file references are refused. It also converts .docx to a Google Doc by default — I want real .docx files in Drive, so upload everything (drafts included) via rclone instead.
-  - **Real files go through rclone** (remote `nure`, NURE account, scope `drive`; config `~/.config/rclone/rclone.conf`, mode 600). Stage with official names in `local/supervise/<year>/<student>/upload-drive/`, then:
-    `rclone copy upload-drive/ nure: --drive-root-folder-id <folder-id>` and verify with `rclone check upload-drive/ nure: --drive-root-folder-id <folder-id> --one-way`.
-    Shared folders work by ID even though they're not in My Drive. rclone's shared client_id gets rate-limited from April 2027 — make an own client_id before then (rclone.org/drive/#making-your-own-client-id). If rclone breaks: drag the staged files in the browser.
-  - It can create new files and add to folders where `canAddChildren=true` (student folders).
-  - `read_file_content` returns only the first 80 pages of a PDF — use `download_file_content` for full theses.
+- **Two tools:** the Drive connector for *search and reading* (`search_files`, `read_file_content`); **rclone for everything that moves bytes** (download, upload, delete, compare). The connector can't upload real files (inline base64 only, file references refused) and silently converts .docx to Google Docs; it can't edit existing files either.
+- `read_file_content` returns only the first 80 pages of a PDF — use rclone to get full theses.
+
+## rclone (remote `nure`)
+
+Set up 2026-12-22: `brew install rclone`; `rclone config create nure drive scope=drive` (browser sign-in as the NURE account). Token in `~/.config/rclone/rclone.conf` (chmod 600; revoke at myaccount.google.com → Security → Third-party connections). The setup command prints the token — delete its log. Shared (staff) folders work by ID via `--drive-root-folder-id <id>`, even though they're not in My Drive. Strip the `client_id` NOTICE line from output.
+
+| Need | Command (`R="--drive-root-folder-id <folder-id>"`) |
+|---|---|
+| list a student folder (sizes, times, IDs) | `rclone lsjson nure: $R` |
+| upload staged files | stage with official names in `local/supervise/<year>/<student>/upload-drive/` (or `outputs/`), then `rclone copy <dir> nure: $R [--include "*.pdf"]` |
+| verify an upload | `rclone check <dir> nure: $R --one-way` → "0 differences" |
+| download files (incl. ones I edited) | `rclone copy nure: /tmp/x $R --include "<pattern>"` |
+| fetch one file by ID (e.g. defence schedule) | `rclone backend copyid nure: <file-id> /tmp/x/` |
+| did I change a draft? | download, then `cmp` against the local original; diff text with python-docx |
+| remove a draft | `rclone deletefile "nure:<name>" $R --drive-use-trash` (Drive trash, 30 days) |
+
+- A Google Doc and a .docx with the same name collide in rclone (Docs are listed as `.docx`) — trash the Doc first.
+- Shared client_id is rate-limited from April 2027 → create an own OAuth client_id before then (rclone.org/drive/#making-your-own-client-id) and re-run `rclone config`.
+- Fallback if rclone is broken: open Finder on the staged folder + the Drive folder in the browser; I drag the files.
+- Edits to existing Drive files (defence schedule etc.) are still done by me in the browser.
 
 ## Gmail
 

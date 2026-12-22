@@ -8,7 +8,8 @@ Drafted 2026-12-22 from the first run (one master's student, defence 29.12.2026)
 | Path / system | What it holds |
 |---|---|
 | `stages/` | pipeline in order (`01_onboard` → `02_track` → `03_package` → `04_defense`) |
-| `_shared/systems.md` | accounts, connector limits (read before any Drive / Gmail / Notion call) |
+| `_shared/systems.md` | accounts, connector limits, rclone recipes (read before any Drive / Gmail / Notion call) |
+| `_tools/` | `docx2pdf.py` — render my .docx drafts to PDF locally |
 | `../../local/supervise/ids.md` | concrete folder / file / database IDs and contacts (gitignored — this repo is public) |
 | `_shared/regulations.md` | NURE/АПОТ rules: 10-step deadline chain, required files, naming |
 | `_templates/` | email texts, Notion student page, local status file |
