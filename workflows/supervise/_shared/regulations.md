@@ -39,3 +39,7 @@ Also needed, not in the folder: presentation (≤15 min, §8.4), завданн�
 - **Відгук** (§8.2): characterise the student's work; must state the АД check passed with no violations; end with: independence, fit to the programme, admission to EK, award of «магістр з комп'ютерної інженерії, спеціалізовані комп'ютерні системи». **No grade.**
 - **Експертний висновок** (Додаток К): based on the similarity report. Positive wording: «У тексті пояснювальної записки КвР відсутні ознаки порушення академічної доброчесності, зокрема, академічний плагіат, самоплагіат, фабрикація чи фальсифікація даних».
 - Examples: my past ones on NURE Drive (`Експертн_висновок_*`, `Відгук_*`; one editable `.docx` висновок — path in `local/supervise/ids.md`), plus colleagues' current-year files in sibling student folders (read for format only).
+
+## Student FAQ (answers with МВ references)
+
+- **Is «Відомість кваліфікаційної роботи» a separate file?** No. It is the last appendix of the ПЗ, one page, after the graphics appendix (§5.1 table; form in Додаток Г; signing order in §5.12: student, then supervisor, then the АД checker with the % originality, then normocontrol). It is mandatory and it is not one of the §8.6.11 upload files.
