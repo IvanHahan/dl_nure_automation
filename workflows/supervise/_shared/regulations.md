@@ -1,0 +1,41 @@
+# Regulations — what the university requires
+
+Sources (in the masters Drive folder): `2026_МВ_магистр_СКС-2026.docx` (МВ, §8.1, §8.2, §8.6.11, appendices) and `+03_11_Рекомендації_перевірки АД_КвР.pdf`. Re-read them each year — numbers and forms change.
+
+## Deadline chain (working days before defence, МВ §8.1)
+
+| −days | Step | Who |
+|---|---|---|
+| 6 | Нормоконтроль + supervisor check; declaration АД present | me |
+| 5 | Automated АД check (searchable PDF) → similarity report | department АД person |
+| 4 | Експертний висновок про АД (Додаток К) | me |
+| 4 | Відгук керівника (Додаток Д, §8.2) + my signature in відомість | me |
+| 3 | Допуск (head of department) | зав. кафедри |
+| 3 | Student signs КЕП (PAdES); I verify at czo.gov.ua/verify; repository + department library | student / me |
+| 2 | Two рецензії (Додаток Е); reviewer names come from the EK secretary | reviewers |
+| 1 | Full package to EK | EK secretary |
+
+Weekends and holidays don't count. Example: defence Tue 29.12 → −1 = Mon 28.12, −2 = Fri 25.12, −3 = Thu 24.12, −4 = Wed 23.12, −5 = Tue 22.12, −6 = Mon 21.12.
+
+## Files in the student's Drive folder (МВ §8.6.11)
+
+| File | Name | From |
+|---|---|---|
+| ПЗ, Word | `<year>_М_АПОТ_<group>_<Surname>_<I>_<I>.docx` | student |
+| ПЗ signed КЕП (PAdES) | `<year>_М_АПОТ_<group>_<Surname>_<I>_<I>.pdf` | student |
+| Авторська декларація АД (Додаток Ж) | `Декларація_<Surname>_<group>.pdf` | student |
+| Повний звіт подібності | `Звіт подібності_<Surname>_<group>.pdf` | АД person |
+| Експертний висновок (Додаток К) | `Експертний висновок_<Surname>_<group>.pdf` | me |
+| Повідомлення про порушення АД (if any) | `Повідомлення АД_<Surname>_<group>.pdf` | me |
+| Відгук керівника (Додаток Д) | `Відгук_<Surname>_<group>.pdf` | me |
+| Рецензія ×2 | `Рецензія1_<Surname>_<group>.pdf`, `Рецензія2_…` | reviewers |
+
+Rule from МВ: thesis files `Рік_Ступінь_Кафедра_Група_Автор`; others `<document>_<surname>_<group>.pdf` (the document-name prefixes above are my convention).
+
+Also needed, not in the folder: presentation (≤15 min, §8.4), завдання (Додаток Б) and відомість (Додаток Г) inside the ПЗ, hard copy to EK secretary, dean's certificate + характеристика (dean's office), enterprise permission if applicable, optional articles / акт впровадження.
+
+## What I write
+
+- **Відгук** (§8.2): characterise the student's work; must state the АД check passed with no violations; end with: independence, fit to the programme, admission to EK, award of «магістр з комп'ютерної інженерії, спеціалізовані комп'ютерні системи». **No grade.**
+- **Експертний висновок** (Додаток К): based on the similarity report. Positive wording: «У тексті пояснювальної записки КвР відсутні ознаки порушення академічної доброчесності, зокрема, академічний плагіат, самоплагіат, фабрикація чи фальсифікація даних».
+- Examples: my past ones on NURE Drive (`Експертн_висновок_*`, `Відгук_*`; one editable `.docx` висновок — path in `local/supervise/ids.md`), plus colleagues' current-year files in sibling student folders (read for format only).

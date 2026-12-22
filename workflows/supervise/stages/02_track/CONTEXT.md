@@ -1,0 +1,30 @@
+# 02_track — Keep the record current
+
+One job: turn each new exchange or file into an updated record, and tell me the next step.
+
+## Inputs
+
+- Working: new email(s) under the student's label, or my note ("met today, agreed X")
+- Working: student's Notion page, `local/supervise/<year>/<slug>/status.md`
+- Reference: `../../_shared/systems.md`, `../../_shared/regulations.md`
+
+Do NOT load: other students' pages or files.
+
+## Process
+
+1. Pull new messages in the student's threads (`label:"КвР/<year>/<level>/<Surname>" newer_than:…`). Label any new unlabeled thread from the student.
+2. Attachments → download into `local/supervise/<year>/<slug>/incoming/<YYYY-MM-DD>/`. Check the official file name against `regulations.md`; if wrong, note it (don't rename silently — the student must deliver the right name).
+3. Upload to the Drive folder only files that are final (ПЗ, декларація, signed PDF). Drafts stay local.
+4. Draft review (when asked): read the thesis against МВ structure (§5), formatting (§6) and the assignment; write feedback to `local/.../feedback-<date>.md`; offer a reply email.
+5. Update Notion: tick checklist items, set `Етап`, rewrite `Наступний крок`, add a журнал line (date, what, link to thread).
+6. Report: what changed, what's overdue, the next deadline.
+
+## Outputs
+
+- Updated Notion page; files in `incoming/` and/or Drive; optional reply draft
+
+## Check
+
+- [ ] Every new thread from the student carries the label
+- [ ] Notion `Етап` and `Наступний крок` match what's actually in the Drive folder
+- [ ] No email sent without my approval
