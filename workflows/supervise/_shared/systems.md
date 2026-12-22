@@ -20,7 +20,10 @@ Learned on the first run (2026-12-22). Check here before calling a connector.
 - Find a student's files: `search_files` with `'<folderId>' in ancestors`.
 - **Limits:**
   - The connector cannot edit the content of existing files (`update_file` = metadata only). `.docx` in Drive cannot be edited by the Docs connector either (it reads native Google Docs only). → Edits to the defence schedule etc. are done by me in the browser.
-  - Uploads (`create_file`) take inline base64 only — file references are refused. Fine for small files I generate (strip python-docx templates to ~6 KB; .docx converts to a Google Doc for in-browser review). Student files of a few MB (ПЗ .docx/PDF, similarity report) are too big → stage them with official names in `local/supervise/<year>/<student>/upload-drive/`, open Finder + the Drive folder, and I drag them in.
+  - Uploads (`create_file`) take inline base64 only — file references are refused. OK for small generated files (strip python-docx templates to ~6 KB; .docx converts to a Google Doc for in-browser review).
+  - **Real files go through rclone** (remote `nure`, NURE account, scope `drive`; config `~/.config/rclone/rclone.conf`, mode 600). Stage with official names in `local/supervise/<year>/<student>/upload-drive/`, then:
+    `rclone copy upload-drive/ nure: --drive-root-folder-id <folder-id>` and verify with `rclone check upload-drive/ nure: --drive-root-folder-id <folder-id> --one-way`.
+    Shared folders work by ID even though they're not in My Drive. rclone's shared client_id gets rate-limited from April 2027 — make an own client_id before then (rclone.org/drive/#making-your-own-client-id). If rclone breaks: drag the staged files in the browser.
   - It can create new files and add to folders where `canAddChildren=true` (student folders).
   - `read_file_content` returns only the first 80 pages of a PDF — use `download_file_content` for full theses.
 
