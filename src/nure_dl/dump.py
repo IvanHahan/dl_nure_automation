@@ -1,8 +1,10 @@
-"""Dump a PDF/DOCX/DOC to plain text + image files for the agent to Read."""
+"""Dump a PDF/DOCX/DOC/IPYNB/TXT to plain text + image files for the agent to Read."""
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -42,6 +44,10 @@ def dump_report(path: Path, out_dir: Path) -> Path:
         _dump_doc(path, dest, images)
     elif suffix == ".pdf":
         _dump_pdf(path, dest, images)
+    elif suffix == ".ipynb":
+        _dump_ipynb(path, dest, images)
+    elif suffix in {".txt", ".md"}:
+        _dump_text(path, dest)
     else:
         raise ValueError(f"unsupported type: {suffix}")
     logger.info("Dumped {} → {}", path.name, dest)
@@ -232,6 +238,47 @@ def _dump_docx(path: Path, dest: Path, images: Path) -> None:
             "image/webp": ".webp",
         }.get(getattr(part, "content_type", ""), ".bin")
         (images / f"img-{n:02d}{ext}").write_bytes(part.blob)
+
+
+def _dump_text(path: Path, dest: Path) -> None:
+    (dest / "text.txt").write_text(
+        path.read_text(encoding="utf-8", errors="replace"), encoding="utf-8"
+    )
+
+
+def _notebook_text(value: object) -> str:
+    if isinstance(value, list):
+        return "".join(str(part) for part in value)
+    return "" if value is None else str(value)
+
+
+def _dump_ipynb(path: Path, dest: Path, images: Path) -> None:
+    notebook = json.loads(path.read_text(encoding="utf-8"))
+    chunks: list[str] = [f"file={path.name}"]
+    image_n = 0
+    for index, cell in enumerate(notebook.get("cells", [])):
+        chunks.append(f"\n===== {cell.get('cell_type', 'cell')} {index} =====")
+        chunks.append(_notebook_text(cell.get("source")))
+        for output in cell.get("outputs", []):
+            if "text" in output:
+                chunks.append("--- stdout ---")
+                chunks.append(_notebook_text(output.get("text")))
+            data = output.get("data") or {}
+            if "text/plain" in data:
+                chunks.append("--- text/plain ---")
+                chunks.append(_notebook_text(data.get("text/plain")))
+            for mime, ext in (("image/png", ".png"), ("image/jpeg", ".jpg")):
+                if mime not in data:
+                    continue
+                image_n += 1
+                raw = _notebook_text(data.get(mime))
+                (images / f"img-{image_n:02d}{ext}").write_bytes(base64.b64decode(raw))
+                chunks.append(f"[image img-{image_n:02d}{ext}]")
+            if output.get("ename"):
+                chunks.append(
+                    f"--- error {output.get('ename')}: {output.get('evalue')} ---"
+                )
+    (dest / "text.txt").write_text("\n".join(chunks), encoding="utf-8")
 
 
 def _dump_pdf(path: Path, dest: Path, images: Path) -> None:
