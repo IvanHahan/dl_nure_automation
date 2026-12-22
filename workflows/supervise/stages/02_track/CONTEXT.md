@@ -17,7 +17,8 @@ Do NOT load: other students' pages or files.
    Then check content, not just names:
    - **Declaration actually signed?** A Word-exported PDF with an empty «(підпис)» line and no embedded image or `/ByteRange` (КЕП) is unsigned — ask again; it blocks the АД check.
    - **ПЗ PDF:** text-searchable (text extracts), page list matches МВ §5.1 order, topic matches the order (наказ), відомість is the last appendix.
-   - **АД-check file:** per §5.12 the checker gets the text *without* title pages, references and appendices — students' "без додатків" versions usually still include the title/завдання pages.
+   - **АД-check file:** the full PDF, title page to the last appendix (university АД recommendations; these override МВ §5.12, which says to trim).
+   - **Versions needed overall:** .docx (full text, §8.6.11); full PDF for the АД check; full PDF signed with КЕП in PAdES after approval. A "без додатків" PDF isn't required by current rules; ask the EK secretary if the department still wants one.
 3. Upload to the Drive folder only files that are final (ПЗ, декларація, signed PDF). Drafts stay local.
 4. Draft review (when asked): read the thesis against МВ structure (§5), formatting (§6) and the assignment; write feedback to `local/.../feedback-<date>.md`; offer a reply email.
 5. Update Notion: tick checklist items, set `Етап`, rewrite `Наступний крок`, add a журнал line (date, what, link to thread).

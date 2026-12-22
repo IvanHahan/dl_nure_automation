@@ -2,7 +2,7 @@
 
 Used in 02_track once the student's ПЗ PDF has arrived. Checker's address lives in `local/supervise/ids.md` (Department contacts).
 
-**Attachment:** ПЗ PDF trimmed to реферат → висновки (drop title page, завдання, перелік джерел, додатки — МВ §5.12), keeping the official file name `<year>_М_АПОТ_<group>_<Surname>_<I>_<B>.pdf`. Trim locally (pypdf, pages a–b) into `local/supervise/<year>/<slug>/ad-check/`.
+**Attachment:** the **full** ПЗ PDF, title page to the last appendix, searchable, official file name `<year>_М_АПОТ_<group>_<Surname>_<I>_<B>.pdf`. Do NOT trim: the university АД recommendations (Nov 2026, «Рекомендації перевірки АД КвР») override МВ §5.12, which says to drop title pages/references/appendices.
 
 **Subject:** Перевірка на АД: КвР {рівня} {Прізвище І.Б.} ({група}), захист {DD.MM}
 
@@ -15,7 +15,7 @@ Used in 02_track once the student's ПЗ PDF has arrived. Checker's address live
 - Тема: «{тема за наказом}»
 - Захист: {DD.MM.YYYY}
 
-У вкладенні — текст пояснювальної записки без титульних аркушів, переліку джерел посилання та додатків (PDF з пошуком за текстом). {Авторська декларація академічної доброчесності — у вкладенні. | Авторську декларацію академічної доброчесності надішлю окремо, щойно отримаю підписану від студента.}
+У вкладенні — повний текст кваліфікаційної роботи (від титульного аркуша до останньої сторінки додатків, PDF з пошуком за текстом). {Авторська декларація академічної доброчесності — у вкладенні. | Авторську декларацію академічної доброчесності надішлю окремо, щойно отримаю підписану від студента.}
 
 Буду вдячний за повний звіт подібності — він потрібен мені для експертного висновку (термін — {D-4}).
 
@@ -24,3 +24,5 @@ Used in 02_track once the student's ПЗ PDF has arrived. Checker's address live
 ```
 
 Lesson (first run): the declaration arrived unsigned, so the ПЗ went first with "declaration to follow". Strictly МВ says no check without the declaration — prefer sending both together when time allows.
+
+Lesson (first run, 2): I first sent a trimmed version per МВ §5.12 and had to resend the full one. When МВ and the university recommendations disagree, the university document wins — check it first.

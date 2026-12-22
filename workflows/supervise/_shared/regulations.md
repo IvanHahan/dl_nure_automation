@@ -43,3 +43,4 @@ Also needed, not in the folder: presentation (≤15 min, §8.4), завданн�
 ## Student FAQ (answers with МВ references)
 
 - **Is «Відомість кваліфікаційної роботи» a separate file?** No. It is the last appendix of the ПЗ, one page, after the graphics appendix (§5.1 table; form in Додаток Г; signing order in §5.12: student, then supervisor, then the АД checker with the % originality, then normocontrol). It is mandatory and it is not one of the §8.6.11 upload files.
+- **Which thesis versions are needed, and what's in each?** (1) .docx with the full text (МВ §8.6.11). (2) PDF for the АД check: the **full** text, title page to the last appendix, searchable, named `Рік_М_АПОТ_Група_Прізвище_І_Б.pdf`. (3) PDF signed with КЕП in PAdES after approval: also full. Source: the university «Рекомендації перевірки АД КвР» (Nov 2026). Note: МВ §5.12 says to send the АД check without title pages/references/appendices; the university document is newer and wins.
