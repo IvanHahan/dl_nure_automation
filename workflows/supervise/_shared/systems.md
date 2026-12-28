@@ -40,6 +40,17 @@ Set up 2026-12-22: `brew install rclone`; `rclone config create nure drive scope
 - Fallback if rclone is broken: open Finder on the staged folder + the Drive folder in the browser; I drag the files.
 - Edits to existing Drive files (defence schedule etc.) are still done by me in the browser.
 
+## Repository (openarchive.nure.ua, DSpace)
+
+- Sign in with Google using the **NURE** account. Master's collection: «Кваліфікаційні роботи магістрів (Маг_АПОТ)», handle `document/9326`, UUID `4a6f937d-2b6c-4685-89b3-3e1112f57071`.
+- No connector and no API token; use Orca's embedded browser (`orca browser …`, always with `--page <id>`). Don't drive my Chrome window: I may be using it, and background keys are refused there.
+- Before starting, check «Your submissions» for a draft and search the collection for a duplicate.
+- `/submit?collection=<UUID>` creates a draft at `/workspaceitems/<n>/edit`. Fill it with `browser fill`, attach with `browser upload --selector "input[type=file]"`.
+- Quirks: the «Тип» list loads more options as it scrolls («Інше» is near the end); the first «Add more» click for keywords may only refresh the section, so re-snapshot and click again.
+- Verify before submitting: reload the draft, re-read every field, compare the page's MD5 with the local PDF.
+- «Save for later» keeps a draft, «Discard» deletes it, «Deposit» submits. Stop before the license checkbox and «Deposit» until I say yes.
+- Status is under My cabinet → Your submissions: `Workflow` = waiting for the administrator. A rejection comes by email with comments; fix and resubmit.
+
 ## Gmail
 
 - Label scheme: `КвР/<year>/<Магістри|Бакалаври>/<Surname>` (matches existing `2024-осінь/<course>/<group>` style). Label every thread with the student, including old ones (search by surname / address).

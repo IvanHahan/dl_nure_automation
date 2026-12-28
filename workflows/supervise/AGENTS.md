@@ -15,6 +15,7 @@ Drafted 2026-12-22 from the first run (one master's student, defence 29.12.2026)
 | `_templates/` | email texts, Notion student page, local status file |
 | `../../local/supervise/<year>/<slug>/` | product: thesis copies, my drafts (відгук, висновок), `status.md` (gitignored) |
 | Google Drive (NURE) | official per-student folder — source of truth for submitted files |
+| ElAr KhNURE (openarchive.nure.ua) | public university repository — the КЕП-signed thesis is submitted here before the defence |
 | Gmail (NURE) | all student correspondence, label `КвР/<year>/<level>/<Surname>` |
 | Notion (personal) | tracker: hub page + `Студенти КвР` database + one page per student |
 

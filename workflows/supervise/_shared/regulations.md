@@ -11,7 +11,8 @@ Sources (in the masters Drive folder): `2026_МВ_магистр_СКС-2026.doc
 | 4 | Експертний висновок про АД (Додаток К) | me |
 | 4 | Відгук керівника (Додаток Д, §8.2) + my signature in відомість | me |
 | 3 | Допуск (head of department) | зав. кафедри |
-| 3 | Student signs КЕП (PAdES); I verify at czo.gov.ua/verify; repository + department library | student / me |
+| 3 | Student signs КЕП (PAdES); I verify at czo.gov.ua/verify | student / me |
+| 3 | Signed PDF submitted to the university repository ElAr KhNURE (see below) | person the department designates; me in 2026 |
 | 2 | Two рецензії (Додаток Е); reviewer names come from the EK secretary | reviewers |
 | 1 | Full package to EK | EK secretary |
 
@@ -33,6 +34,16 @@ Weekends and holidays don't count. Example: defence Tue 29.12 → −1 = Mon 28.
 Rule from МВ: thesis files `Рік_Ступінь_Кафедра_Група_Автор`; others `<document>_<surname>_<group>.pdf` (the document-name prefixes above are my convention).
 
 Also needed, not in the folder: presentation (≤15 min, §8.4), завдання (Додаток Б) and відомість (Додаток Г) inside the ПЗ, hard copy to EK secretary, dean's certificate + характеристика (dean's office), enterprise permission if applicable, optional articles / акт впровадження.
+
+## University repository (ElAr KhNURE)
+
+Besides the Drive folder, the КЕП-signed ПЗ must go to https://openarchive.nure.ua (МВ §8.6.8; university АД recommendations §2.2; library instruction `Instr_KvR_<year>.pdf`).
+
+- **Deadline:** submit no later than 3 days before the defence. An administrator reviews each submission before it is published, so allow time for that.
+- **Upload only the ПЗ PDF (PAdES).** The similarity report, expert opinion and any violation notice are not public.
+- **Published = open to everyone, and only the administrator can change it.** Settle every correction before the student signs with КЕП.
+- **License:** submitting accepts the «Авторський договір» on the author's behalf. The declaration must contain the permission for ХНУРЕ to store and publish the work; also get the student's written OK for me to submit it for them.
+- Form fields: `_templates/repository-metadata.md`. Upload steps: `_shared/systems.md` → Repository.
 
 ## What I write
 

@@ -19,6 +19,8 @@ Properties: see `../_shared/systems.md`. Dates = working-day chain from the defe
 - [ ] Презентація — студент, <date start="{D-3}" />
 - [ ] Допуск зав. кафедри — <date start="{D-3}" />
 - [ ] ПЗ з КЕП (PAdES) + перевірка czo.gov.ua/verify — <date start="{D-3}" />
+- [ ] ПЗ подано в репозиторій ElAr KhNURE — я, <date start="{D-3}" />
+- [ ] ПЗ опубліковано в репозиторії (посилання)
 - [ ] ПЗ у .docx — студент
 - [ ] Рецензія 1 — <date start="{D-2}" />
 - [ ] Рецензія 2 — <date start="{D-2}" />
