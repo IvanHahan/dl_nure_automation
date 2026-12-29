@@ -15,8 +15,8 @@ import docx
 WORKFLOW = Path(__file__).resolve().parent.parent / "workflows" / "individual-plan"
 sys.path.insert(0, str(WORKFLOW / "_tools"))
 
-import build_plan  # noqa: E402
-from plan import Item, Part, Plan, load_plan, problems  # noqa: E402
+import build_plan
+from plan import Item, Part, Plan, load_plan, problems
 
 TEMPLATE = WORKFLOW / "_templates" / "plan.toml"
 TODAY = date(2001, 7, 1)
@@ -169,6 +169,12 @@ class ProblemTests(unittest.TestCase):
         plan.head["load_total"] = 231
         self.assert_problem(plan, "load rows sum to 230, sheet says 231")
 
+    def test_decimal_load_matches_sheet_at_reported_precision(self) -> None:
+        plan = ready_plan()
+        plan.load = [replace(plan.load[0], hours=(230, 0.1, 0.2, *([0] * 9)))]
+        plan.head["load_total"] = 230.3
+        self.assertEqual(problems(plan, TODAY), [])
+
 
 class FormTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -196,16 +202,46 @@ class FormTests(unittest.TestCase):
         text = all_text(build_plan.fill_form(plan, self.form))
         self.assertEqual(text.count(build_plan.DONE), 1)
 
+    def test_unconfirmed_work_prevents_completion_marks_and_conclusion(self) -> None:
+        plan = ready_plan()
+        plan.load = [replace(row, done=True) for row in plan.load]
+        plan.items = [replace(entry, done=True) for entry in plan.items]
+        plan.items[0] = replace(plan.items[0], evidence="")
+        plan.conclusions = [{"semester": "autumn", "text": "Виконано", "protocol": "№ 1"}]
+        document = build_plan.fill_form(plan, self.form)
+        self.assertEqual(document.tables[2].cell(1, 4).text, "")
+        text = all_text(document)
+        self.assertIn("Разом за планом", text)
+        self.assertNotIn("Виконано", text)
+
+    def test_empty_parts_are_reported_by_both_commands(self) -> None:
+        data = self.dir / "empty-parts.toml"
+        item_start = TEMPLATE.read_text(encoding="utf-8").split("parts = [", 1)[0]
+        data.write_text(f"{item_start}parts = []\n", encoding="utf-8")
+        tools = WORKFLOW / "_tools"
+        output = self.dir / "out.docx"
+        for args in (
+            [tools / "plan.py", data],
+            [tools / "build_plan.py", data, self.form, output, "--draft"],
+        ):
+            with self.subTest(script=args[0]):
+                result = subprocess.run(
+                    [sys.executable, *args], check=False, capture_output=True, text=True
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("item needs at least one part", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_unsettled_plan_is_not_built_unless_draft(self) -> None:
         out = self.dir / "out.docx"
         script = str(WORKFLOW / "_tools" / "build_plan.py")
         command = [sys.executable, script, str(TEMPLATE), str(self.form), str(out)]
-        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
+        self.assertEqual(subprocess.run(command, check=False, capture_output=True).returncode, 1)
         self.assertFalse(out.exists())
         draft = [*command, "--draft"]
-        self.assertEqual(subprocess.run(draft, capture_output=True).returncode, 0)
+        self.assertEqual(subprocess.run(draft, check=False, capture_output=True).returncode, 0)
         self.assertTrue((self.dir / "ЧЕРНЕТКА out.docx").exists())
-        self.assertEqual(subprocess.run(draft, capture_output=True).returncode, 1)
+        self.assertEqual(subprocess.run(draft, check=False, capture_output=True).returncode, 1)
 
 
 if __name__ == "__main__":

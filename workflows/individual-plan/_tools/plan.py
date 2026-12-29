@@ -79,6 +79,9 @@ class Item:
     def confirmed(self) -> bool:
         return bool(EVIDENCE.match(self.evidence))
 
+    def completed(self, today: date) -> bool:
+        return self.done and self.confirmed and self.due <= today
+
     @property
     def description(self) -> str:
         if len(self.parts) == 1 and not self.parts[0].what:
@@ -142,11 +145,19 @@ class Plan:
     def minimum(self, name: str) -> float:
         return self.norms["minimums"][self.head["position"]][name] * self.head["rate"]
 
+    def unfinished_count(self, today: date, semester: str | None = None) -> int:
+        return sum(
+            not item.completed(today) for item in self.items if semester in (None, item.semester)
+        ) + sum(not row.done for row in self.load if semester in (None, row.semester))
+
 
 def load_plan(path: Path, norms_path: Path = NORMS_PATH) -> Plan:
     """Read a plan data file. Missing required keys raise KeyError."""
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     norms = tomllib.loads(norms_path.read_text(encoding="utf-8"))
+    for item in raw.get("item", []):
+        if not item["parts"]:
+            raise ValueError(f"item needs at least one part: {item['text']}")
     items = [
         Item(
             semester=i["semester"],
@@ -214,7 +225,7 @@ def problems(plan: Plan, today: date | None = None) -> list[str]:
             found.append(f"load row needs {LOAD_COLUMNS} hour columns: {row.discipline}")
         if row.semester not in SEMESTERS:
             found.append(f"unknown semester {row.semester!r}: {row.discipline}")
-    if plan.teaching() != plan.head["load_total"]:
+    if round(plan.teaching(), 2) != round(plan.head["load_total"], 2):
         found.append(
             f"load rows sum to {fmt(plan.teaching())}, sheet says {fmt(plan.head['load_total'])}"
         )
@@ -243,10 +254,9 @@ def problems(plan: Plan, today: date | None = None) -> list[str]:
 
     for c in plan.conclusions:
         semester = c["semester"]
-        open_work = [i for i in plan.items if i.semester == semester and not i.done]
-        open_work += [r for r in plan.load if r.semester == semester and not r.done]
-        if open_work:
-            found.append(f"conclusion for {semester}, but {len(open_work)} entries are not done")
+        unfinished = plan.unfinished_count(today, semester)
+        if unfinished:
+            found.append(f"conclusion for {semester}, but {unfinished} entries are not done")
     return found
 
 
@@ -264,7 +274,11 @@ def summary(plan: Plan) -> str:
 
 
 def main() -> int:
-    plan = load_plan(Path(sys.argv[1]))
+    try:
+        plan = load_plan(Path(sys.argv[1]))
+    except ValueError as exc:
+        print(f"Invalid plan: {exc}", file=sys.stderr)
+        return 1
     print(summary(plan))
     found = problems(plan)
     print("\nReady to build." if not found else f"\nNot ready, {len(found)} to settle:")

@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import copy
 import re
+import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -150,13 +152,14 @@ def _fill_totals(table: Table, label: str, columns: list[float], done: bool) -> 
 
 
 def _fill_items(rows: list[Any], items: list[Item]) -> None:
+    today = date.today()
     for n, (tr, item) in enumerate(zip(rows, items, strict=True), 1):
         values: list[object] = [
             n,
             item.description,
             f"{item.result}, {fmt(item.hours)} г",
             f"{item.due:%d.%m.%Y}",
-            DONE if item.done else "",
+            DONE if item.completed(today) else "",
             f"п.{item.point}",
         ]
         _set_row(tr, values, highlight=not item.confirmed)
@@ -219,12 +222,14 @@ def _fill_paragraphs(document: Any, plan: Plan) -> None:
         (r"мінімальні обсяги", f"({head['position']} {rate} ставки мінімальні обсяги: {least})."),
         (
             r"^Разом за",
-            f"Разом за {'фактом' if _all_done(plan) else 'планом'}: ({norm}х{rate}="
-            f"{fmt(plan.target)}) г – {fmt(plan.teaching())} г = "
-            f"{fmt(plan.target - plan.teaching())} г, "
-            f"з них: навч-метод – {fmt(plan.hours('methodical'))} г, "
-            f"наукова – {fmt(plan.hours('scientific'))} г, "
-            f"організ. – {fmt(plan.hours('organisational'))} г.",
+            (
+                f"Разом за {'фактом' if _all_done(plan) else 'планом'}: ({norm}х{rate}="
+                f"{fmt(plan.target)}) г – {fmt(plan.teaching())} г = "
+                f"{fmt(plan.target - plan.teaching())} г, "
+                f"з них: навч-метод – {fmt(plan.hours('methodical'))} г, "
+                f"наукова – {fmt(plan.hours('scientific'))} г, "
+                f"організ. – {fmt(plan.hours('organisational'))} г."
+            ),
         ),
     )
     hits = dict.fromkeys(range(len(replacements)), 0)
@@ -247,7 +252,7 @@ def _fill_paragraphs(document: Any, plan: Plan) -> None:
 
 
 def _all_done(plan: Plan) -> bool:
-    return all(r.done for r in plan.load) and all(i.done for i in plan.items)
+    return bool(plan.load) and plan.unfinished_count(date.today()) == 0
 
 
 def _fill_summary(table: Table, plan: Plan) -> None:
@@ -298,6 +303,7 @@ def fill_form(plan: Plan, form: Path) -> Any:
     _fill_organisational(tables[4], plan)
     _fill_list(tables[5], 0, [[n, duty] for n, duty in enumerate(plan.duties, 1)])
     _fill_list(tables[6], 1, [[c["when"], c["text"], c["protocol"]] for c in plan.changes])
+    today = date.today()
     conclusions = [
         [
             f"{first}-{second} н.р. {SEMESTERS.index(c['semester']) + 1} семестр",
@@ -305,6 +311,7 @@ def fill_form(plan: Plan, form: Path) -> Any:
             c["protocol"],
         ]
         for c in plan.conclusions
+        if c["semester"] in SEMESTERS and plan.unfinished_count(today, c["semester"]) == 0
     ]
     _fill_list(tables[7], 1, conclusions)
     _fill_summary(tables[8], plan)
@@ -319,7 +326,11 @@ def main() -> int:
     parser.add_argument("--draft", action="store_true", help="build despite unsettled items")
     args = parser.parse_args()
 
-    plan = load_plan(args.data)
+    try:
+        plan = load_plan(args.data)
+    except ValueError as exc:
+        print(f"Invalid plan: {exc}", file=sys.stderr)
+        return 1
     print(summary(plan))
     found = problems(plan)
     for line in found:
