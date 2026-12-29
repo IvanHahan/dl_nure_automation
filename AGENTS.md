@@ -18,6 +18,7 @@ Python 3.11+, setuptools, HTTPX, Beautiful Soup, and Loguru.
 - `guidelines/` contains grading criteria.
 - `downloads/` and `local/` hold local student submissions and schedule data.
 - `workflows/evaluate/` is the ICM pipeline for `/evaluate` (prepare → judge → publish).
+- `workflows/individual-plan/` is the ICM pipeline for the yearly individual plan (collect → confirm → build → deliver).
 
 ## Jira
 

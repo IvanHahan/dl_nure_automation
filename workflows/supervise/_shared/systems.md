@@ -61,7 +61,7 @@ Set up 2026-12-22: `brew install rclone`; `rclone config create nure drive scope
 
 ## Notion
 
-- Hub: "КвР — наукове керівництво" (private, workspace top level).
+- Hub: "КвР — наукове керівництво" (private, under "ХНУРЕ" in the personal workspace).
 - Database `Студенти КвР` (data source ID in `local/supervise/ids.md`).
   Properties: Студент (title), Рівень, Рік захисту, Група, Тема, Дата захисту, Етап, Email, Папка Drive, Мітка Gmail, Наступний крок.
 - `Етап` values: Тема й завдання → Чернетки → Нормоконтроль → Перевірка АД → Допуск і КЕП → Рецензії → Захищено.

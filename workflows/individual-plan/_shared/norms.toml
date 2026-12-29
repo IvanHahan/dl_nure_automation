@@ -1,0 +1,74 @@
+# ХНУРЕ time norms used in individual plans. Hours are maximums per unit unless `exact = true`.
+# Source: наказ № 170 від 02.06.2021 as amended by рішення Вченої ради № 8/11 від 06.07.2023.
+# Only commonly used points are listed; add a point from the order when an item needs it.
+# `yearly = true`: the maximum applies to the whole year, not to each unit.
+
+[minimums]
+# Hours per full position. Methodical, scientific, organisational: рішення № 8/10 від 06.07.2023 (2023/2024).
+# Teaching: рішення № 9/2 від 17.06.2024 (2024/2025).
+# Later decisions were not found: check for a newer one in stage 01.
+"Асистент" = { teaching = 450, methodical = 500, scientific = 50, organisational = 50 }
+"Старший викладач" = { teaching = 400, methodical = 400, scientific = 100, organisational = 100 }
+"Доцент" = { teaching = 350, methodical = 350, scientific = 150, organisational = 150 }
+"Професор" = { teaching = 300, methodical = 300, scientific = 300, organisational = 200 }
+"Завідувач кафедри" = { teaching = 250, methodical = 250, scientific = 200, organisational = 400 }
+
+[norms]
+# --- 3. Methodical ---
+"3.2.new" = { max = 40, unit = "програма", what = "розробка робочої програми" }
+"3.2.rework" = { max = 20, unit = "програма", what = "переробка робочої програми, силабуси" }
+"3.6" = { max = 50, unit = "кредит ЄКТС", what = "створення електронних матеріалів дистанційного навчання" }
+"3.7" = { max = 25, unit = "кредит ЄКТС", what = "оновлення електронних матеріалів (25–50% змісту)" }
+"3.8.lectures" = { max = 50, unit = "АА", what = "конспект лекцій для видання" }
+"3.8.guidelines" = { max = 25, unit = "АА", what = "методичні вказівки" }
+"3.9.lecture" = { max = 8, unit = "година", what = "підготовка до лекцій" }
+"3.9.practice" = { max = 2, unit = "година", what = "підготовка до практичних занять" }
+"3.9.lab" = { max = 0.5, unit = "година", what = "підготовка до лабораторних робіт" }
+"3.10.existing" = { max = 100, unit = "робота", what = "нова лабораторна на існуючому ПЗ або стандартному обладнанні" }
+"3.10.own" = { max = 150, unit = "робота", what = "нова лабораторна з розробкою ПЗ або обладнання" }
+"3.12" = { max = 40, unit = "освітній компонент", what = "підбір екзаменаційних матеріалів" }
+"3.13" = { max = 0.5, exact = true, unit = "варіант", what = "завдання для контролю" }
+"3.14" = { max = 10, unit = "дисципліна", what = "контрольні завдання" }
+"3.15" = { max = 0.3, exact = true, unit = "тестове завдання", what = "комп’ютерні тести" }
+"3.20.group" = { max = 10, unit = "група (потік)", what = "адміністрування дистанційного курсу" }
+"3.21.thesis" = { max = 4, exact = true, unit = "робота", what = "завдання на кваліфікаційну роботу" }
+"3.21.course" = { max = 2, exact = true, unit = "робота", what = "завдання на курсову або контрольну роботу" }
+"3.22" = { max = 50, unit = "продукт або прийом", what = "опанування нових програмних продуктів, методичних прийомів" }
+"3.29" = { max = 400, yearly = true, unit = "рік", what = "запити на міжнародні гранти та освітні проєкти" }
+
+# --- 4. Scientific ---
+"4.3" = { max = 100, unit = "АА", what = "монографія або глави" }
+"4.5" = { max = 70, unit = "робота", what = "стаття, категорія Б" }
+"4.6" = { max = 200, unit = "робота", what = "стаття, категорія А" }
+"4.7" = { max = 100, unit = "робота", what = "іноземна стаття поза WoS/Scopus" }
+"4.8" = { max = 150, unit = "робота", what = "стаття WoS/Scopus Q4" }
+"4.9" = { max = 200, unit = "робота", what = "стаття WoS/Scopus Q3" }
+"4.10" = { max = 300, unit = "робота", what = "стаття WoS/Scopus Q2" }
+"4.11" = { max = 400, unit = "робота", what = "стаття WoS/Scopus Q1" }
+"4.17" = { max = 50, unit = "робота", what = "тези, WoS/Scopus" }
+"4.18" = { max = 15, unit = "робота", what = "тези поза WoS/Scopus" }
+"4.19" = { max = 50, unit = "робота", what = "рецензування" }
+"4.21" = { max = 150, unit = "робота", what = "керівництво статтею здобувача, WoS/Scopus" }
+"4.22" = { max = 70, unit = "робота", what = "керівництво статтею здобувача, інші" }
+"4.23" = { max = 50, unit = "робота", what = "керівництво роботою на вітчизняний конкурс" }
+"4.25" = { max = 50, unit = "робота", what = "керівництво доповіддю здобувача, WoS/Scopus" }
+"4.26" = { max = 25, unit = "робота", what = "керівництво доповіддю здобувача, інші" }
+"4.32" = { max = 400, yearly = true, unit = "рік", what = "запити на гранти та НДР за державною програмою" }
+
+# --- 5. Organisational ---
+"5.11" = { max = 40, yearly = true, unit = "рік", what = "Рада молодих вчених" }
+"5.12" = { max = 50, unit = "захід", what = "оргкомітет міжнародної конференції" }
+"5.13" = { max = 30, unit = "захід", what = "оргкомітет вітчизняної конференції" }
+"5.18" = { max = 100, unit = "група", what = "куратор, 1 курс бакалаврату" }
+"5.19" = { max = 70, unit = "група", what = "куратор, 2–4 курс бакалаврату" }
+"5.20" = { max = 50, unit = "група", what = "куратор, магістратура" }
+"5.21" = { max = 50, yearly = true, unit = "рік", what = "студентський гурток" }
+"5.22" = { max = 150, yearly = true, unit = "рік", what = "профорієнтаційна робота" }
+"5.23" = { max = 150, yearly = true, unit = "рік", what = "організація олімпіад, конкурсів" }
+"5.24" = { max = 150, yearly = true, unit = "рік", what = "підготовка здобувачів до олімпіад, конкурсів" }
+"5.25" = { max = 300, yearly = true, unit = "рік", what = "позанавчальні заходи" }
+"5.44" = { max = 180, yearly = true, unit = "рік", what = "стажування, підвищення кваліфікації" }
+"5.45" = { max = 0.5, exact = true, unit = "робота", what = "перевірка на плагіат" }
+"5.46" = { max = 0.5, exact = true, unit = "робота", what = "нормоконтроль" }
+"5.57" = { max = 200, yearly = true, unit = "рік", what = "Приймальна комісія" }
+"5.59" = { max = 40, yearly = true, unit = "рік", what = "засідання кафедри" }
