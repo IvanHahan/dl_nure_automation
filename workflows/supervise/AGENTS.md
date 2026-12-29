@@ -1,7 +1,7 @@
-# Supervise — ICM pipeline (preliminary)
+# Supervise — ICM pipeline
 
 Run thesis (КвР) supervision for my students: onboard → track → pre-defence package → defence.
-Drafted 2026-12-22 from the first run (one master's student, defence 29.12.2026). Expect changes after that defence.
+Proven end to end on one master's defence (December 2026). Bachelor theses haven't been run yet: check their guidelines before relying on the master's rules here.
 
 ## Where things live
 

@@ -35,11 +35,18 @@ Rule from МВ: thesis files `Рік_Ступінь_Кафедра_Група_А
 
 Also needed, not in the folder: presentation (≤15 min, §8.4), завдання (Додаток Б) and відомість (Додаток Г) inside the ПЗ, hard copy to EK secretary, dean's certificate + характеристика (dean's office), enterprise permission if applicable, optional articles / акт впровадження.
 
+## Reviews
+
+- **A master's thesis needs two reviews** (МВ §8.3, §8.6.9, §8.6.11). The university recommendations say «рецензія» in the singular; that doesn't reduce the number.
+- A facsimile signature is enough (§8.6.1); КЕП is fine too.
+- Check on arrival: student, group, topic, page and slide counts, reviewer's degree and post, signature, date.
+- If either review is missing at −2, remind the student the same day. A review that arrives late still goes into the folder; ask whether the EK secretary needs a copy.
+
 ## University repository (ElAr KhNURE)
 
 Besides the Drive folder, the КЕП-signed ПЗ must go to https://openarchive.nure.ua (МВ §8.6.8; university АД recommendations §2.2; library instruction `Instr_KvR_<year>.pdf`).
 
-- **Deadline:** submit no later than 3 days before the defence. An administrator reviews each submission before it is published, so allow time for that.
+- **Deadline:** submit no later than 3 days before the defence. An administrator reviews each submission before it is published, so allow time for that (the first submission was published within a day).
 - **Upload only the ПЗ PDF (PAdES).** The similarity report, expert opinion and any violation notice are not public.
 - **Published = open to everyone, and only the administrator can change it.** Settle every correction before the student signs with КЕП.
 - **License:** submitting accepts the «Авторський договір» on the author's behalf. The declaration must contain the permission for ХНУРЕ to store and publish the work; also get the student's written OK for me to submit it for them.

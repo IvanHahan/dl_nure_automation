@@ -12,6 +12,8 @@ Automates grading workflow for [ХНУРЕ ДН](https://dl.nure.ua) (Moodle): d
 
 Agent entry points: `/evaluate`, `/refresh`, `/clean-graded`, `/lab-activities` (see `.agents/skills/` and `.cursor/commands/`). Grading procedure lives in `workflows/evaluate/` (ICM stages). `/clean-graded` always protects pending evaluate runs (`--protect-evaluate-runs`).
 
+Thesis supervision (onboard → track → package → defence) lives in `workflows/supervise/`; start at its `AGENTS.md`.
+
 `/evaluate` with **no args** runs the full pipeline: protected clean-graded → refresh (schedule groups, new + resubmits) → grade every lab that has `guidelines/<subject>/labs/lab-N/guidelines.md` → publish to Moodle. Pass `lab N`, a group, or an id to narrow; `ask` only lists without grading; `--review` / `resume` pause or continue before Moodle.
 
 ## Moodle session (required)
