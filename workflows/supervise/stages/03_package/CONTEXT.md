@@ -21,7 +21,7 @@ All Drive transfers go through rclone (`../../_shared/systems.md` → rclone). O
    Before КЕП, check the title page and task form once more: current faculty name, submission date and all calendar-plan dates filled in. After КЕП, any fix means new signatures.
 6. **−3:** student signs that file with КЕП in PAdES — **last**, because any later edit breaks the signature. Check `/ByteRange` + `/SubFilter ETSI.CAdES.detached`, matching page count; I verify at czo.gov.ua/verify. Upload as `<year>_М_АПОТ_<group>_<Surname>_<I>_<I>.pdf`.
 7. **−3:** submit the signed PDF to the university repository (`regulations.md` → University repository; `systems.md` → Repository). Fill `repository-metadata.md` into `local/.../outputs/repository/`, create the draft, verify it, show me. Accept the license and submit only after my "yes". Log the submission number and status in Notion.
-8. **−2:** student gets the reviewers' names from the EK secretary (§8.6.9) and sends both рецензії; upload as `Рецензія1/2_<Surname>_<group>.pdf`. Hard copy of the ПЗ goes to the EK secretary (§8.6.10).
+8. **−2:** student gets the reviewers' names from the EK secretary (§8.6.9) and sends both рецензії; check them (`regulations.md` → Reviews) and upload as `Рецензія1/2_<Surname>_<group>.pdf`. If one is missing by the end of the day, draft a reminder. Hard copy of the ПЗ goes to the EK secretary (§8.6.10).
 9. **−1:** `rclone lsjson` the folder against the required-files table; check the repository status; report gaps to me.
 
 ## Outputs
@@ -33,5 +33,6 @@ All Drive transfers go through rclone (`../../_shared/systems.md` → rclone). O
 
 - [ ] Висновок states the АД result explicitly; відгук has all §8.2 closing points and no grade
 - [ ] Every required file present with the official name (`rclone check` clean), no .docx drafts left in Drive
+- [ ] Both reviews in the folder, checked and signed
 - [ ] Repository submission made; number and status in Notion
 - [ ] Notion `Етап` = Рецензії (or later), checklist complete except defence
