@@ -1,0 +1,70 @@
+# One year's plan. Copy to local/individual-plan/<year>/plan.toml.
+# The values below are made up. Replace all of them.
+
+duties = ["Куратор академічної групи ААА-00-1 (протокол засідання кафедри № 0 від 01.09.2000)"]
+
+[plan]
+year = "2000/2001"
+year_source = "example: department email, 01.09.2000"
+position = "Асистент"          # must exist in norms.toml [minimums]
+degree = ""
+rate = 0.5
+annual_norm = 1500             # hours for a full position
+norm_source = "example: department decision"
+load_total = 230               # the sheet's own total, used as a check
+load_source = "№0 від 01.10.2000"
+# approved_on = "«30» червня 2001 року"   # leave out until known: the form gets a blank line
+# approved_protocol = "0"
+
+# hours: лекції, практичні, лабораторні, консультації, КП/КР, контрольні та РГЗ,
+#        семестровий контроль, дипломування, ЕК, аспірантура, магістратура, практика
+[[load]]
+semester = "autumn"
+discipline = "Приклад дисципліни"
+groups = "ААА-00-1"
+students = 20
+control = "З"
+hours = [40, 0, 80, 20, 0, 0, 10, 0, 0, 0, 0, 0]
+done = false
+
+[[load]]
+semester = "spring"
+discipline = "Бакалаврська кваліфікаційна робота"
+groups = "ААА-00-1"
+students = 20
+control = ""
+hours = [0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0]
+done = false
+
+# Hours are calculated from parts: units x rate / authors. The section follows from the norm point.
+[[item]]
+semester = "autumn"
+text = "Підготовка до проведення занять"
+result = "Відповідно до навчального навантаження"
+due = 2001-01-31
+evidence = ""                  # "record: <document>" or "confirmed: YYYY-MM-DD"
+done = false
+parts = [
+  { norm = "3.9.lecture", units = 40, rate = 5, what = "лекції" },
+  { norm = "3.9.lab", units = 80, rate = 0.5, what = "лабораторні" },
+]
+
+[[item]]
+semester = "spring"
+text = "Наукова стаття у журналі категорії Б: «Приклад»"
+result = "Рукопис та наявність у профілі"
+due = 2001-06-30
+evidence = ""
+done = false
+parts = [{ norm = "4.5", units = 1, rate = 70, authors = 2 }]
+
+# [[change]]
+# when = "01.10.2000, навчальна робота"
+# text = "Що змінено і чому"
+# protocol = "Протокол № 0 від 01.10.2000"
+
+# Only after every entry of that semester is done:
+# [[conclusion]]
+# semester = "autumn"
+# text = "Індивідуальний навчальний план виконано в повному обсязі"
+# protocol = "Прот. № 0 від 01.02.2001"
