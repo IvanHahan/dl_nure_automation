@@ -1,8 +1,26 @@
-# dl_nure_automation
+# AI Agents for University Teaching
 
-Automates grading workflow for [ХНУРЕ ДН](https://dl.nure.ua) (Moodle): download ungraded lab reports, evaluate them with an AI agent against per-lab guidelines, and submit scores (and comments) back to DL.
+Agent workflows that take over the routine work of a university lecturer at
+[NURE](https://dl.nure.ua): grading labs, setting up classes in Moodle,
+supervising theses, and preparing the yearly workload plan.
 
-## How it works
+| Workflow | What it does | Human control |
+|---|---|---|
+| [Lab grading](workflows/evaluate/) | Downloads submissions from Moodle, checks reports and code against per-lab guidelines, applies lateness rules, posts scores and comments | Lecturer writes the grading guidelines; `--review` pauses before anything is posted |
+| [Lab setup](.agents/skills/lab-activities/) | Creates Moodle assignments and attendance sessions from the teaching timetable | Lecturer starts each run |
+| [Thesis supervision](workflows/supervise/) | Guides each student from onboarding to defense: correspondence, documents, deadlines | Emails are sent only after approval |
+| [Workload plan](workflows/individual-plan/) | Collects the year's work, checks hours against official norms, builds the document | Lecturer confirms every item and approves the final file |
+
+**Design:** grading, supervision, and workload planning are split into stages with
+defined inputs, outputs, and checks. The agent handles judgment, such as assessing a report. Python code handles
+what must be exact, such as lateness caps, hour totals, and Moodle updates. The agent
+never invents a grading scale: without guidelines for a lab, it stops.
+
+**Privacy:** student submissions are stored locally, in folders excluded from Git.
+
+**Stack:** Python, HTTPX, Beautiful Soup, Moodle, and agent skills for Codex and Cursor.
+
+## How grading works
 
 1. **Auth** — CLI uses your browser `MoodleSession` cookie (no password login).
 2. **Schedule** — your I@S teacher schedule defines which groups you own. Downloads and evaluation skip other teachers’ groups.

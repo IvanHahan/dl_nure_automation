@@ -12,7 +12,7 @@ class SafeFilenameTests(unittest.TestCase):
         long_name = (
             "ЗВІТ з лабораторної роботи №4 з дисципліни "
             "«Технології проєктування комп'ютерних систем» "
-            "Виконав_ ст. гр. КІУКІ-24-3 Суліменко Раміль.docx"
+            "Виконав_ ст. гр. КІУКІ-24-3 Прізвище Імя.docx"
         )
         out = safe_filename(long_name)
         self.assertTrue(out.endswith(".docx"))
